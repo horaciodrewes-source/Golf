@@ -110,7 +110,12 @@ section.editor{gap:8px;padding-top:10px}
 section.editor .pt{min-height:66px}
 /* aire entre la grilla de hoyos y los botones, y entre los botones y la parte de guardar */
 section.editor .dots{margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
-section.editor .navrow{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+section.editor .navrow{margin-top:auto;padding-top:16px;border-top:1px solid var(--line)}
+/* Campo nuevo ocupa toda la pantalla: las flechas de hoyo y Guardar quedan abajo de todo */
+body.editando .wrap{min-height:calc(100vh - env(safe-area-inset-top,0px));min-height:calc(100dvh - env(safe-area-inset-top,0px));display:flex;flex-direction:column}
+body.editando main{flex:1;display:flex;flex-direction:column}
+body.editando section.editor{flex:1}
+section.editor .bandrow{margin-bottom:16px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .pt{min-height:74px;border-radius:14px;border:2px solid var(--c,var(--line));background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;text-align:center}
 .pt b{font:700 20px/1.05 var(--display);text-transform:uppercase;letter-spacing:.03em;color:var(--ink)}
@@ -165,7 +170,7 @@ section.editor .navrow{margin-top:16px;padding-top:16px;border-top:1px solid var
 <script>
 /* ---------- datos ---------- */
 const AVISO_EXACTA="El iPhone está dando la ubicación aproximada: activá «Ubicación exacta» en Configuración › Privacidad › Localización › Sitios web de Safari.";
-const VERSION=29;
+const VERSION=30;
 const YD=1.09361, LSC="hdgolf.campos.v1", LSS="hdgolf.ajustes.v1", LSP="hdgolf.juego.v1";
 const TEES=[["azul","Azul"],["blanca","Blanca"],["amarilla","Amarilla"],["roja","Roja"]];
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}}
@@ -437,7 +442,7 @@ function renderEditor(){
     <div class="dots" aria-label="Hoyos">${c.hoyos.map((x,j)=>`<button data-k="${j}" aria-label="Hoyo ${j+1}" class="${algunaSalida(x)&&centro(x)?"full":CLAVES.some(q=>x[q])?"half":""}" ${j===k?'aria-current="true"':""}>${j+1}</button>`).join("")}</div>
     <div class="grid2">${PUNTOS.slice(0,4).map(boton).join("")}</div>
     <div class="grid2">${PUNTOS.slice(4,6).map(boton).join("")}</div>
-    <div class="grid3">${PUNTOS.slice(6).map(boton).join("")}</div>
+    <div class="grid3 bandrow">${PUNTOS.slice(6).map(boton).join("")}</div>
     <p class="hint" id="st" hidden></p>
     <div class="grid2 navrow"><button class="btn ghost" id="ant" ${k===0?"disabled":""}>‹ ${k?`Hoyo ${k}`:"Anterior"}</button><button class="btn ghost" id="sig" ${k===17?"disabled":""}>Hoyo ${k+2} ›</button></div>
     <div id="saveBox"><button class="btn wide" id="guardar">Guardar campo</button></div>
