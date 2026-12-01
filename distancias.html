@@ -107,8 +107,7 @@ input,select{font:inherit;color:var(--ink);background:#000;border:1.5px solid va
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .step{display:flex;flex-direction:column;gap:14px}
 section.editor{gap:8px;padding-top:10px}
-section.editor .pt{min-height:60px;padding-block:6px}
-section.editor .dots button{height:30px}
+section.editor .pt{min-height:66px}
 /* aire entre la grilla de hoyos y los botones, y entre los botones y la parte de guardar */
 section.editor .dots{margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
 section.editor .navrow{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
@@ -142,6 +141,8 @@ section.editor .navrow{margin-top:16px;padding-top:16px;border-top:1px solid var
 .empty p{margin:0;color:var(--muted);max-width:32ch}
 .confirm{border:1.5px solid var(--flag);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .confirm p{margin:0}
+.confirm.inline{flex-direction:row;align-items:center;padding:4px 4px 4px 12px}
+.confirm.inline p{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar{display:flex;gap:8px;flex-wrap:wrap}
 .share{word-break:break-all;font-size:12px;color:var(--muted);background:#000;border:1px solid var(--line);border-radius:8px;padding:8px;max-height:90px;overflow:auto}
 @media (prefers-reduced-motion:reduce){#golpe:active{transform:none}}
@@ -164,6 +165,7 @@ section.editor .navrow{margin-top:16px;padding-top:16px;border-top:1px solid var
 <script>
 /* ---------- datos ---------- */
 const AVISO_EXACTA="El iPhone está dando la ubicación aproximada: activá «Ubicación exacta» en Configuración › Privacidad › Localización › Sitios web de Safari.";
+const VERSION=29;
 const YD=1.09361, LSC="hdgolf.campos.v1", LSS="hdgolf.ajustes.v1", LSP="hdgolf.juego.v1";
 const TEES=[["azul","Azul"],["blanca","Blanca"],["amarilla","Amarilla"],["roja","Roja"]];
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}}
@@ -392,6 +394,7 @@ function renderConfig(){
       <label class="field"><span class="hint">Si en un hoyo sólo está marcado el centro del green, la bandera roja va esta distancia adelante del centro y la azul atrás. Con inicio y fondo marcados se usan esos puntos, y una bandera medida siempre gana.</span><input id="bandera" inputmode="numeric" value="${esc(ajustes.bandera)}"></label>
     </div>
     ${campo()?`<button class="btn ghost wide" id="empezar">Empezar a jugar en el hoyo 1</button>`:""}
+    <p class="hint" style="text-align:center">Versión ${VERSION}</p>
   </section>`;
   app.querySelectorAll(".course").forEach(b=>b.onclick=()=>{ajustes.campo=b.dataset.id;saveAjustes();elegirSalida(()=>cambiarHoyo(0,false))});
   $("#nuevo").onclick=()=>{editor={c:nuevoCampo(""),k:0,nuevo:true};go("editor")};
@@ -453,7 +456,7 @@ function renderEditor(){
   });
   $("#guardar").onclick=()=>{
     if(!c.nombre){const st=$("#st");st.hidden=false;st.textContent="Poné el nombre del campo arriba antes de guardar.";hn.focus();return}
-    $("#saveBox").innerHTML=`<div class="confirm"><p>¿Guardar <b>${esc(c.nombre)}</b>?${nube?" Lo van a ver todos.":""}</p><div class="bar"><button class="btn" id="si">Sí, guardar</button><button class="btn ghost" id="no">Cancelar</button></div></div>`;
+    $("#saveBox").innerHTML=`<div class="confirm inline"><p>¿Guardar <b>${esc(c.nombre)}</b>?</p><button class="btn" id="si">Sí</button><button class="btn ghost" id="no">No</button></div>`;
     $("#no").onclick=renderEditor;
     $("#si").onclick=()=>{
       c.actualizado=Date.now();campos[c.id]=c;saveCampos();subir(c);ajustes.campo=c.id;saveAjustes();editor.nuevo=false;
@@ -475,7 +478,9 @@ function renderEditor(){
     $("#no").onclick=()=>go("juego");
   }else render();
   gpsOn();iniciarNube();
-  if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+  if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").then(reg=>reg.update()).catch(()=>{});
+    /* cuando llega una versión nueva de la app, se recarga sola una vez */
+    let recargada=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(recargada||!navigator.serviceWorker.controller)return;recargada=true;location.reload()});}
 })();
 </script>
 </body></html>
