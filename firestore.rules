@@ -1,0 +1,22 @@
+rules_version = '2';
+// Reglas de la base de datos de las apps de golf (proyecto de Firebase aparte de HD interna).
+// Se pegan en la consola de Firebase: Firestore Database → Reglas → Publicar.
+// Cualquiera que abra la app puede ver los campos y cargar o corregir uno; nadie puede borrarlos.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function campoValido(d) {
+      return d.keys().hasOnly(['nombre', 'hoyos', 'actualizado'])
+        && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 60
+        && d.actualizado is int
+        && d.hoyos is list && d.hoyos.size() == 18;
+    }
+    match /campos/{id} {
+      allow read: if true;
+      allow create, update: if campoValido(request.resource.data);
+      allow delete: if false;
+    }
+    match /{otra=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -10,6 +10,9 @@
 <link rel="manifest" href="distancias.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="golf-firebase.js"></script>
 <title>Distancias de Golf</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
@@ -144,6 +147,40 @@ let campos=lsGet(LSC,{});
 let ajustes=Object.assign({campo:null,salida:"blanca",bandera:8,difSalida:{azul:20,blanca:0,amarilla:-20,roja:-40}},lsGet(LSS,{}));
 let juego=Object.assign({hoyo:0,golpes:[]},lsGet(LSP,{}));
 function saveCampos(){lsSet(LSC,campos)}
+
+/* ---------- base de datos compartida (Firebase, como la app HD interna) ----------
+   Si golf-firebase.js tiene la configuración, todos los campos que carga cualquiera quedan en internet
+   y le aparecen a todos los que abren la app. Si no, se guardan sólo en este teléfono. */
+const LSO="hdgolf.ocultos.v1";
+let ocultos=lsGet(LSO,[]), nube=null;
+const aPunto=p=>p?{lat:p[0],lon:p[1],acc:p[2]||0}:null;
+const dePunto=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)?[p.lat,p.lon,Number.isFinite(p.acc)?p.acc:0]:null;
+function aNube(c){return {nombre:c.nombre,actualizado:c.actualizado||Date.now(),hoyos:c.hoyos.map(h=>({salida:aPunto(h.salida),green:aPunto(h.green)}))}}
+function deNube(id,d){
+  if(!d||typeof d.nombre!=="string"||!d.nombre||!Array.isArray(d.hoyos)||d.hoyos.length!==18)return null;
+  return {id,nombre:d.nombre.slice(0,60),actualizado:+d.actualizado||0,hoyos:d.hoyos.map(h=>({salida:dePunto(h&&h.salida),green:dePunto(h&&h.green)}))};
+}
+function subir(c){if(nube)nube.collection("campos").doc(c.id).set(aNube(c)).catch(()=>{})}
+function iniciarNube(){
+  if(!window.FIREBASE_CONFIG||!window.firebase)return;
+  try{
+    const app=firebase.apps.length?firebase.app():firebase.initializeApp(window.FIREBASE_CONFIG);
+    const fs=app.firestore();try{fs.enablePersistence().catch(()=>{})}catch{}
+    fs.collection("campos").onSnapshot(snap=>{
+      nube=fs;let cambio=false;const remotos=new Set();
+      snap.forEach(doc=>{
+        remotos.add(doc.id);if(ocultos.includes(doc.id))return;
+        const c=deNube(doc.id,doc.data()),loc=campos[doc.id];if(!c)return;
+        if(!loc||c.actualizado>(loc.actualizado||0)){campos[doc.id]=c;cambio=true}
+        else if(loc.actualizado>c.actualizado)subir(loc);
+      });
+      /* campos cargados antes de tener la base compartida: se suben */
+      Object.values(campos).forEach(c=>{if(!remotos.has(c.id))subir(c)});
+      if(cambio){saveCampos();if(view==="config"||view==="juego")render()}
+      else if(view==="config")render();
+    },()=>{});
+  }catch{}
+}
 function saveAjustes(){lsSet(LSS,ajustes)}
 function saveJuego(){lsSet(LSP,juego)}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
@@ -287,6 +324,7 @@ function renderConfig(){
     <div class="field"><span class="label">Campo</span>
       <div class="courses">${lista.length?lista.map(c=>`<button class="course" data-id="${c.id}" ${c.id===ajustes.campo?'aria-current="true"':""}><span class="nm">${esc(c.nombre)}</span><span class="ct">${hoyosCompletos(c)}/18 hoyos</span></button>`).join(""):`<p class="hint">Todavía no cargaste ningún campo.</p>`}</div>
     </div>
+    <p class="hint">${nube?"Los campos se comparten: los que carga cualquiera le aparecen a todos.":"Los campos se guardan en este teléfono."}</p>
     <button class="btn wide" id="nuevo">+ Cargar campo nuevo</button>
     ${campo()?`<div class="grid2"><button class="btn ghost" id="editar">Editar GPS del campo</button><button class="btn ghost" id="compartir">Compartir campo</button></div><div id="shareOut"></div>`:""}
     <div class="field"><span class="label">Salida que juego</span>
@@ -346,7 +384,7 @@ function renderEditor(){
       <div class="grid2"><button class="btn ghost" id="ant" ${k===0?"disabled":""}>‹ Hoyo ${k}</button><button class="btn ghost" id="sig" ${k===17?"disabled":""}>Hoyo ${k+2} ›</button></div>
       <button class="btn wide" id="guardar">Guardar campo</button>
       <p class="hint" id="msg"></p>
-      ${editor.nuevo?"":`<div id="delBox"><button class="btn danger small" id="borrar">Borrar este campo</button></div>`}
+      ${editor.nuevo?"":`<div id="delBox"><button class="btn danger small" id="borrar">Quitar de mi lista</button></div>`}
     </div>
   </section>`;
   $("#nombre").oninput=e=>{c.nombre=e.target.value.trim();$("#title").textContent=c.nombre||"Campo nuevo"};
@@ -360,13 +398,13 @@ function renderEditor(){
   $("#mS").onclick=marcar("salida",$("#mS"),$("#stS"));$("#mG").onclick=marcar("green",$("#mG"),$("#stG"));
   $("#guardar").onclick=()=>{
     if(!c.nombre){$("#msg").textContent="Poné el nombre del campo antes de guardar.";$("#nombre").focus();return}
-    c.actualizado=Date.now();campos[c.id]=c;saveCampos();ajustes.campo=c.id;saveAjustes();
+    c.actualizado=Date.now();campos[c.id]=c;saveCampos();subir(c);ajustes.campo=c.id;saveAjustes();
     $("#msg").textContent=`Guardado. ${hoyosCompletos(c)} de 18 hoyos completos.`;editor.nuevo=false;
   };
   const del=$("#borrar");if(del)del.onclick=()=>{
-    $("#delBox").innerHTML=`<div class="confirm"><p>¿Borrar <b>${esc(c.nombre)}</b> de este teléfono?</p><div class="bar"><button class="btn danger small" id="si">Sí, borrar</button><button class="btn ghost small" id="no">Cancelar</button></div></div>`;
+    $("#delBox").innerHTML=`<div class="confirm"><p>¿Quitar <b>${esc(c.nombre)}</b> de tu lista?${nube?" Los demás lo siguen viendo.":""}</p><div class="bar"><button class="btn danger small" id="si">Sí, quitar</button><button class="btn ghost small" id="no">Cancelar</button></div></div>`;
     $("#no").onclick=renderEditor;
-    $("#si").onclick=()=>{delete campos[c.id];saveCampos();if(ajustes.campo===c.id){ajustes.campo=null;saveAjustes()}editor=null;go("config")};
+    $("#si").onclick=()=>{delete campos[c.id];saveCampos();ocultos.push(c.id);lsSet(LSO,ocultos);if(ajustes.campo===c.id){ajustes.campo=null;saveAjustes()}editor=null;go("config")};
   };
 }
 
@@ -377,10 +415,10 @@ function renderEditor(){
     try{history.replaceState(null,"",location.pathname)}catch{}
     view="importar";$("#title").textContent="Campo compartido";$("#gear").hidden=true;
     app.innerHTML=`<section><div class="confirm"><p>Te compartieron <b>${esc(c.nombre)}</b> (${hoyosCompletos(c)}/18 hoyos completos). ¿Lo agregás a tu app?</p><div class="bar"><button class="btn" id="si">Agregar</button><button class="btn ghost" id="no">No, gracias</button></div></div></section>`;
-    $("#si").onclick=()=>{const ya=Object.values(campos).find(x=>x.nombre.toLowerCase()===c.nombre.toLowerCase());if(ya)c.id=ya.id;campos[c.id]=c;saveCampos();ajustes.campo=c.id;saveAjustes();cambiarHoyo(0,false);go("juego")};
+    $("#si").onclick=()=>{const ya=Object.values(campos).find(x=>x.nombre.toLowerCase()===c.nombre.toLowerCase());if(ya)c.id=ya.id;c.actualizado=Date.now();campos[c.id]=c;saveCampos();ocultos=ocultos.filter(x=>x!==c.id);lsSet(LSO,ocultos);subir(c);ajustes.campo=c.id;saveAjustes();cambiarHoyo(0,false);go("juego")};
     $("#no").onclick=()=>go("juego");
   }else render();
-  gpsOn();
+  gpsOn();iniciarNube();
   if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
 </script>
