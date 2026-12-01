@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Distancias">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="distancias.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Distancias de Golf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* Misma línea visual que la Tarjeta de Golf: fondo negro (ahorra batería en OLED), números grandes legibles al sol. */
+:root{
+  --bg:#000; --surface:#0c0e0d; --ink:#eef3ef; --muted:#93a399; --line:#262c28;
+  --green:#2f8a57; --green-ink:#fff; --flag:#e8b923; --danger:#e0695c;
+  --red:#ff6b5e; --white:#f4f6f4; --blue:#5b9bff; --yellow:#ffd84d;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Source Sans 3",-apple-system,system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 var(--body);-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 calc(150px + env(safe-area-inset-bottom,0px))}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header h1{font:700 22px/1 var(--display);letter-spacing:.03em;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+.icon-btn{min-width:46px;min-height:46px;border-radius:12px;font-size:26px;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;border:1.5px solid var(--line)}
+.icon-btn svg{width:26px;height:26px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 18px;border-radius:12px;font-weight:700;background:var(--green);color:var(--green-ink)}
+.btn.ghost{background:transparent;color:var(--green);border:1.5px solid var(--green)}
+.btn.danger{background:transparent;color:var(--danger);border:1.5px solid var(--danger)}
+.btn.wide{width:100%}
+.btn.small{min-height:38px;padding:0 12px;font-size:14px}
+.btn[disabled]{opacity:.4}
+.label{font:600 13px/1 var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.hint{color:var(--muted);font-size:14px;margin:0}
+section{display:flex;flex-direction:column;gap:16px;padding-top:16px}
+/* hoyo */
+.hole{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px}
+.hole .nav{width:52px;height:64px;border-radius:12px;border:1.5px solid var(--line);font:700 34px/1 var(--display);color:var(--muted)}
+.hole .nav[disabled]{opacity:.25}
+.hole .mid{text-align:center;min-width:0}
+.hole .n{font:700 84px/.9 var(--display);font-variant-numeric:tabular-nums}
+.hole .n small{font:600 15px/1 var(--body);letter-spacing:.1em;color:var(--muted);display:block;margin-bottom:4px}
+.hole .len{font:600 18px/1.2 var(--body);color:var(--muted);margin-top:4px}
+.hole .len b{font:700 26px/1 var(--display);color:var(--ink)}
+.auto{font-size:13px;color:var(--flag);text-align:center;min-height:18px}
+/* banderas */
+.flags{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.flagbox{border-radius:14px;padding:10px 6px 12px;text-align:center;border:2px solid;background:var(--surface)}
+.flagbox .t{font:700 14px/1 var(--body);letter-spacing:.1em;text-transform:uppercase}
+.flagbox .d{font:700 58px/1 var(--display);font-variant-numeric:tabular-nums;margin-top:6px;color:var(--ink)}
+.flagbox .d small{font:600 14px/1 var(--body);color:var(--muted);margin-left:2px}
+.flagbox.r{border-color:var(--red)}.flagbox.r .t{color:var(--red)}
+.flagbox.w{border-color:var(--white)}.flagbox.w .t{color:var(--white)}
+.flagbox.b{border-color:var(--blue)}.flagbox.b .t{color:var(--blue)}
+/* tiro en vivo */
+.live{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1.5px solid var(--flag);border-radius:14px;padding:12px 16px;color:var(--flag)}
+.live .lbl{font:700 14px/1.2 var(--body);text-transform:uppercase;letter-spacing:.08em}
+.live .lbl span{display:block;color:var(--muted);font-weight:600;text-transform:none;letter-spacing:0}
+.live b{font:700 64px/1 var(--display);font-variant-numeric:tabular-nums}
+.live b small{font:600 16px/1 var(--body);margin-left:3px}
+.shots{display:flex;flex-wrap:wrap;gap:6px}
+.shots span{font:600 15px/1 var(--body);padding:7px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.gps{font-size:13px;color:var(--muted);text-align:center}
+.gps.bad{color:var(--danger)}
+/* botón golpe */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(transparent,var(--bg) 30%);padding:24px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.dock .in{max-width:560px;margin:0 auto;display:flex;gap:10px}
+#golpe{flex:1;min-height:96px;border-radius:20px;background:var(--green);color:#fff;font:700 44px/1 var(--display);letter-spacing:.08em;box-shadow:0 0 0 3px #000,0 0 0 5px var(--green)}
+#golpe:active{transform:scale(.98);background:#38a066}
+#golpe.flash{background:var(--flag);color:#2a2100}
+#deshacer{width:84px;border-radius:20px;border:1.5px solid var(--line);color:var(--muted);font:700 14px/1.1 var(--body)}
+/* configuración */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+input,select{font:inherit;color:var(--ink);background:#000;border:1.5px solid var(--line);border-radius:10px;min-height:48px;padding:0 12px;width:100%;min-width:0}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#000;border:1.5px solid var(--line);border-radius:12px;padding:3px}
+.seg button{min-height:44px;border-radius:9px;font-weight:700;color:var(--muted);font-size:15px}
+.seg button[aria-pressed="true"]{color:#000}
+.seg button[data-v="azul"][aria-pressed="true"]{background:var(--blue)}
+.seg button[data-v="blanca"][aria-pressed="true"]{background:var(--white)}
+.seg button[data-v="amarilla"][aria-pressed="true"]{background:var(--yellow)}
+.seg button[data-v="roja"][aria-pressed="true"]{background:var(--red)}
+.courses{display:flex;flex-direction:column;gap:8px}
+.course{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1.5px solid var(--line);text-align:left;width:100%}
+.course[aria-current="true"]{border-color:var(--green);background:#0e2417}
+.course .nm{flex:1;min-width:0;font:700 20px/1.1 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
+.course .ct{font-size:13px;color:var(--muted);white-space:nowrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.step{display:flex;flex-direction:column;gap:14px}
+.step .big{font:700 64px/1 var(--display);text-align:center}
+.step .big small{display:block;font:600 14px/1 var(--body);letter-spacing:.1em;color:var(--muted);margin-bottom:6px}
+.mark{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;border:1.5px solid var(--line)}
+.mark.ok{border-color:var(--green)}
+.mark .st{font-size:14px;color:var(--muted)}
+.mark.ok .st{color:#7fd6a2}
+.dots{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+.dots button{height:34px;border-radius:7px;border:1px solid var(--line);font:700 15px/1 var(--display);color:var(--muted)}
+.dots button.half{border-color:var(--flag);color:var(--flag)}
+.dots button.full{background:var(--green);border-color:var(--green);color:#fff}
+.dots button[aria-current="true"]{outline:2px solid var(--ink);outline-offset:1px}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:28px 20px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
+.empty p{margin:0;color:var(--muted);max-width:32ch}
+.confirm{border:1.5px solid var(--flag);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.confirm p{margin:0}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+.share{word-break:break-all;font-size:12px;color:var(--muted);background:#000;border:1px solid var(--line);border-radius:8px;padding:8px;max-height:90px;overflow:auto}
+@media (prefers-reduced-motion:reduce){#golpe:active{transform:none}}
+</style>
+</head><body>
+<div class="wrap">
+  <header>
+    <button class="icon-btn" id="back" aria-label="Volver" hidden>‹</button>
+    <h1 id="title">Distancias</h1>
+    <button class="icon-btn" id="gear" aria-label="Configuración"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+  </header>
+  <main id="app"></main>
+</div>
+<div class="dock" id="dock" hidden><div class="in">
+  <button id="golpe">GOLPE</button>
+  <button id="deshacer">Borrar último</button>
+</div></div>
+
+<script>
+/* ---------- datos ---------- */
+const YD=1.09361, LSC="hdgolf.campos.v1", LSS="hdgolf.ajustes.v1", LSP="hdgolf.juego.v1";
+const TEES=[["azul","Azul"],["blanca","Blanca"],["amarilla","Amarilla"],["roja","Roja"]];
+function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+let campos=lsGet(LSC,{});
+let ajustes=Object.assign({campo:null,salida:"blanca",bandera:8,difSalida:{azul:20,blanca:0,amarilla:-20,roja:-40}},lsGet(LSS,{}));
+let juego=Object.assign({hoyo:0,golpes:[]},lsGet(LSP,{}));
+function saveCampos(){lsSet(LSC,campos)}
+function saveAjustes(){lsSet(LSS,ajustes)}
+function saveJuego(){lsSet(LSP,juego)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function nuevoCampo(nombre){return {id:uid(),nombre,hoyos:Array.from({length:18},()=>({salida:null,green:null})),actualizado:Date.now()}}
+function campo(){return campos[ajustes.campo]||null}
+function hoyosCompletos(c){return c.hoyos.filter(h=>h.salida&&h.green).length}
+
+/* ---------- geometría ----------
+   Puntos guardados como [lat, lon, precisión en metros].
+   Trabajamos en metros sobre un plano local (alcanza de sobra para la escala de un hoyo). */
+function metros(a,b){const R=6371000,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function yardas(a,b){return Math.round(metros(a,b)*YD)}
+/* Mueve el punto p una distancia (yardas) en la dirección salida→green. Negativo = hacia atrás. */
+function mover(p,dir,yd){const m=yd/YD,t=Math.PI/180;return [p[0]+dir[0]*m/111320,p[1]+dir[1]*m/(111320*Math.cos(p[0]*t))]}
+function direccion(h){
+  if(!h.salida||!h.green)return null;
+  const t=Math.PI/180,dy=(h.green[0]-h.salida[0])*111320,dx=(h.green[1]-h.salida[1])*111320*Math.cos(h.salida[0]*t),n=Math.hypot(dx,dy)||1;
+  return [dy/n,dx/n];
+}
+/* Salida del color elegido: azules atrás de las blancas, amarillas y rojas adelante. */
+function salidaColor(h,color){const dir=direccion(h);if(!dir)return h.salida;return mover(h.salida,dir,-(ajustes.difSalida[color]||0))}
+/* Banderas: roja adelante del centro, blanca en el centro, azul atrás, sobre la línea de juego. */
+function banderas(h){
+  if(!h.green)return null;const dir=direccion(h),off=+ajustes.bandera||0;
+  if(!dir)return {roja:h.green,blanca:h.green,azul:h.green};
+  return {roja:mover(h.green,dir,-off),blanca:h.green,azul:mover(h.green,dir,off)};
+}
+function largoHoyo(h){if(!h.salida||!h.green)return null;return yardas(salidaColor(h,ajustes.salida),h.green)}
+
+/* ---------- GPS ---------- */
+let fix=null, watchId=null, wake=null;
+function gpsOn(){
+  if(!navigator.geolocation){fix={err:"Este teléfono no tiene GPS disponible en el navegador."};paint();return}
+  if(watchId!==null)return;
+  watchId=navigator.geolocation.watchPosition(p=>{
+    const c=p.coords;fix={pos:[c.latitude,c.longitude,Math.round(c.accuracy)],t:Date.now()};
+    onFix();paint();[...oyentes].forEach(f=>f(fix.pos));
+  },e=>{fix={err:e.code===1?"Falta permiso de ubicación. Activalo en Ajustes del teléfono para este sitio.":"No se pudo leer el GPS. Probá al aire libre."};paint()},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+}
+function gpsOff(){if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}}
+async function keepAwake(){try{if("wakeLock" in navigator&&!wake){wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>{wake=null})}}catch{}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)gpsOff();else{gpsOn();if(view==="juego")keepAwake()}});
+/* Toma la mejor lectura en hasta 10 s (o antes si llega a ±4 m), usando el mismo GPS que ya está encendido. */
+const oyentes=new Set();
+function mejorPunto(onProgress){
+  return new Promise((res,rej)=>{
+    if(!navigator.geolocation)return rej(new Error("sin GPS"));
+    gpsOn();let best=null,done=false;
+    const fin=()=>{if(done)return;done=true;clearTimeout(tm);oyentes.delete(oir);best?res(best):rej(new Error("sin señal"))};
+    const oir=pt=>{if(!best||pt[2]<best[2])best=pt;onProgress&&onProgress(best);if(best[2]<=4)setTimeout(fin,1500)};
+    const tm=setTimeout(fin,10000);oyentes.add(oir);
+    if(fix&&fix.pos&&Date.now()-fix.t<3000)oir(fix.pos);
+  });
+}
+
+/* ---------- cambio de hoyo automático ----------
+   Si estás a menos de 35 m de la salida (del color que jugás) del hoyo siguiente, pasa a ese hoyo.
+   Si tocás las flechas a mano, el automático espera 3 minutos. */
+let manualHasta=0, avisoAuto="";
+function onFix(){
+  const c=campo();if(!c||view!=="juego"||!fix||!fix.pos||fix.pos[2]>30||Date.now()<manualHasta)return;
+  const sig=(juego.hoyo+1)%18,h=c.hoyos[sig];
+  if(h&&h.salida&&metros(fix.pos,salidaColor(h,ajustes.salida))<35){cambiarHoyo(sig,false);avisoAuto=`Pasé solo al hoyo ${sig+1} porque estás en la salida.`;render()}
+}
+function cambiarHoyo(k,manual){
+  juego.hoyo=(k+18)%18;juego.golpes=[];saveJuego();avisoAuto="";
+  if(manual)manualHasta=Date.now()+180000;
+}
+
+/* ---------- vistas ---------- */
+const $=s=>document.querySelector(s), app=$("#app");
+let view="juego", editor=null;
+function go(v){view=v;render();window.scrollTo(0,0)}
+function render(){
+  $("#back").hidden=view==="juego";$("#gear").hidden=view!=="juego";
+  $("#dock").hidden=!(view==="juego"&&campo());
+  if(view==="juego")renderJuego();else if(view==="config")renderConfig();else if(view==="editor")renderEditor();
+}
+$("#gear").onclick=()=>go("config");
+$("#back").onclick=()=>{if(view==="editor"){editor=null;go("config")}else go("juego")};
+
+function renderJuego(){
+  const c=campo();
+  $("#title").textContent=c?c.nombre:"Distancias";
+  if(!c){app.innerHTML=`<section><div class="empty"><p><b>Todavía no hay un campo elegido.</b></p><p>Cargá el centro del green y la salida de blancas de cada hoyo una sola vez, y después la app te da las distancias.</p><button class="btn" id="go">Cargar un campo</button></div></section>`;$("#go").onclick=()=>go("config");return}
+  keepAwake();
+  const i=juego.hoyo,h=c.hoyos[i],L=largoHoyo(h),sal=TEES.find(t=>t[0]===ajustes.salida)[1];
+  app.innerHTML=`<section>
+    <div class="hole">
+      <button class="nav" id="prev" aria-label="Hoyo anterior">‹</button>
+      <div class="mid"><div class="n"><small>HOYO</small>${i+1}</div>
+        <div class="len">${L?`<b>${L}</b> yd desde ${sal.toLowerCase()}s`:h.green?"Falta la salida de blancas":"Hoyo sin cargar"}</div></div>
+      <button class="nav" id="next" aria-label="Hoyo siguiente">›</button>
+    </div>
+    <div class="auto" id="auto">${esc(avisoAuto)}</div>
+    <div class="flags">
+      <div class="flagbox r"><div class="t">Roja</div><div class="d" id="dR">–</div></div>
+      <div class="flagbox w"><div class="t">Blanca</div><div class="d" id="dW">–</div></div>
+      <div class="flagbox b"><div class="t">Azul</div><div class="d" id="dB">–</div></div>
+    </div>
+    <div class="live"><div class="lbl">Tiro<span id="liveSub">Tocá GOLPE al pegarle</span></div><b id="liveN">–</b></div>
+    <div class="shots" id="shots"></div>
+    <div class="gps" id="gps">Buscando GPS…</div>
+  </section>`;
+  $("#prev").onclick=()=>{cambiarHoyo(i-1,true);render()};
+  $("#next").onclick=()=>{cambiarHoyo(i+1,true);render()};
+  paint();
+}
+function paint(){
+  if(view!=="juego")return;const c=campo();if(!c)return;
+  const h=c.hoyos[juego.hoyo],b=banderas(h),p=fix&&fix.pos;
+  const set=(id,v)=>{const e=$(id);if(e)e.innerHTML=v==null?"–":`${v}<small>yd</small>`};
+  set("#dR",b&&p?yardas(p,b.roja):null);set("#dW",b&&p?yardas(p,b.blanca):null);set("#dB",b&&p?yardas(p,b.azul):null);
+  const g=$("#gps");if(g){if(fix&&fix.err){g.textContent=fix.err;g.className="gps bad"}else if(p){g.textContent=`GPS ±${p[2]} m`;g.className="gps"+(p[2]>15?" bad":"")}}
+  const last=juego.golpes[juego.golpes.length-1],ln=$("#liveN"),ls=$("#liveSub");
+  if(ln){if(last&&p){ln.innerHTML=`${yardas(last,p)}<small>yd</small>`;ls.textContent=`Desde el golpe ${juego.golpes.length}`}else{ln.textContent="–";ls.textContent="Tocá GOLPE al pegarle"}}
+  const sh=$("#shots");if(sh){
+    const parts=[];for(let k=1;k<juego.golpes.length;k++)parts.push(`<span>Golpe ${k}: ${yardas(juego.golpes[k-1],juego.golpes[k])} yd</span>`);
+    sh.innerHTML=parts.join("");
+  }
+}
+$("#golpe").onclick=()=>{
+  keepAwake();
+  if(!fix||!fix.pos){const g=$("#gps");if(g){g.textContent="Todavía no hay señal de GPS. Esperá unos segundos.";g.className="gps bad"}return}
+  juego.golpes.push(fix.pos);saveJuego();
+  const b=$("#golpe");b.classList.add("flash");b.textContent=`GOLPE ${juego.golpes.length}`;setTimeout(()=>{b.classList.remove("flash");b.textContent="GOLPE"},900);
+  paint();
+};
+$("#deshacer").onclick=()=>{juego.golpes.pop();saveJuego();paint()};
+
+function renderConfig(){
+  $("#title").textContent="Configuración";
+  const lista=Object.values(campos).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  app.innerHTML=`<section>
+    <div class="field"><span class="label">Campo</span>
+      <div class="courses">${lista.length?lista.map(c=>`<button class="course" data-id="${c.id}" ${c.id===ajustes.campo?'aria-current="true"':""}><span class="nm">${esc(c.nombre)}</span><span class="ct">${hoyosCompletos(c)}/18 hoyos</span></button>`).join(""):`<p class="hint">Todavía no cargaste ningún campo.</p>`}</div>
+    </div>
+    <button class="btn wide" id="nuevo">+ Cargar campo nuevo</button>
+    ${campo()?`<div class="grid2"><button class="btn ghost" id="editar">Editar GPS del campo</button><button class="btn ghost" id="compartir">Compartir campo</button></div><div id="shareOut"></div>`:""}
+    <div class="field"><span class="label">Salida que juego</span>
+      <div class="seg" id="seg">${TEES.map(([v,n])=>`<button data-v="${v}" aria-pressed="${v===ajustes.salida}">${n}</button>`).join("")}</div>
+      <p class="hint">Cambia el largo del hoyo y el cambio automático de hoyo.</p></div>
+    <div class="card">
+      <span class="label">Cálculos (yardas)</span>
+      <div class="grid2">
+        <label class="field"><span class="hint">Banderas roja y azul, desde el centro</span><input id="bandera" inputmode="numeric" value="${esc(ajustes.bandera)}"></label>
+        <label class="field"><span class="hint">Azules detrás de blancas</span><input id="dAzul" inputmode="numeric" value="${esc(ajustes.difSalida.azul)}"></label>
+        <label class="field"><span class="hint">Amarillas delante de blancas</span><input id="dAm" inputmode="numeric" value="${esc(-ajustes.difSalida.amarilla)}"></label>
+        <label class="field"><span class="hint">Rojas delante de blancas</span><input id="dRo" inputmode="numeric" value="${esc(-ajustes.difSalida.roja)}"></label>
+      </div>
+    </div>
+    ${campo()?`<button class="btn ghost wide" id="empezar">Empezar en el hoyo 1</button>`:""}
+  </section>`;
+  app.querySelectorAll(".course").forEach(b=>b.onclick=()=>{ajustes.campo=b.dataset.id;saveAjustes();cambiarHoyo(0,false);go("juego")});
+  $("#nuevo").onclick=()=>{editor={c:nuevoCampo(""),k:0,nuevo:true};go("editor")};
+  if($("#editar"))$("#editar").onclick=()=>{editor={c:JSON.parse(JSON.stringify(campo())),k:0};go("editor")};
+  if($("#compartir"))$("#compartir").onclick=compartir;
+  if($("#empezar"))$("#empezar").onclick=()=>{cambiarHoyo(0,false);go("juego")};
+  app.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{ajustes.salida=b.dataset.v;saveAjustes();renderConfig()});
+  const num=(id,f)=>{$(id).onchange=e=>{const v=parseInt(e.target.value,10);if(!isNaN(v)){f(Math.abs(v));saveAjustes()}}};
+  num("#bandera",v=>ajustes.bandera=v);num("#dAzul",v=>ajustes.difSalida.azul=v);num("#dAm",v=>ajustes.difSalida.amarilla=-v);num("#dRo",v=>ajustes.difSalida.roja=-v);
+}
+
+/* Compartir: arma un link con el campo adentro. Quien lo abre lo suma a su teléfono. */
+function compartir(){
+  const c=campo(),data={n:c.nombre,h:c.hoyos.map(h=>[h.salida&&h.salida.slice(0,2).map(x=>+x.toFixed(6)),h.green&&h.green.slice(0,2).map(x=>+x.toFixed(6))])};
+  const b64=btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  const url=location.origin+location.pathname+"#campo="+b64;
+  const out=$("#shareOut");out.innerHTML=`<div class="card"><p class="hint">Mandá este link por WhatsApp. Quien lo abra suma <b>${esc(c.nombre)}</b> a su app.</p><div class="share" id="shareUrl"></div><button class="btn small" id="copy">Copiar link</button></div>`;
+  $("#shareUrl").textContent=url;
+  $("#copy").onclick=async()=>{try{if(navigator.share){await navigator.share({title:c.nombre,url});return}await navigator.clipboard.writeText(url);$("#copy").textContent="Copiado"}catch{const r=document.createRange();r.selectNodeContents($("#shareUrl"));const s=getSelection();s.removeAllRanges();s.addRange(r)}};
+}
+function leerLink(){
+  const m=/^#campo=([\w-]+)$/.exec(location.hash);if(!m)return null;
+  try{let s=m[1].replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";const d=JSON.parse(decodeURIComponent(escape(atob(s))));
+    if(!d||typeof d.n!=="string"||!Array.isArray(d.h)||d.h.length!==18)return null;
+    const ok=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)?[p[0],p[1],0]:null;
+    const c=nuevoCampo(d.n.slice(0,60));c.hoyos=d.h.map(x=>({salida:ok(x&&x[0]),green:ok(x&&x[1])}));return c;
+  }catch{return null}
+}
+
+function renderEditor(){
+  const {c,k}=editor,h=c.hoyos[k];
+  $("#title").textContent=c.nombre||"Campo nuevo";
+  const fmt=p=>p?`Guardado (±${p[2]} m)`:"Sin marcar";
+  app.innerHTML=`<section>
+    <label class="field"><span class="label">Nombre del campo</span><input id="nombre" value="${esc(c.nombre)}" placeholder="Ej.: San Andrés" maxlength="60"></label>
+    <div class="dots" aria-label="Hoyos">${c.hoyos.map((x,j)=>`<button data-k="${j}" class="${x.salida&&x.green?"full":x.salida||x.green?"half":""}" ${j===k?'aria-current="true"':""}>${j+1}</button>`).join("")}</div>
+    <div class="step">
+      <div class="big"><small>HOYO</small>${k+1}</div>
+      <div class="mark ${h.salida?"ok":""}"><span class="label">1 · Parado en la salida de blancas</span><span class="st" id="stS">${fmt(h.salida)}</span><button class="btn" id="mS">Marcar salida aquí</button></div>
+      <div class="mark ${h.green?"ok":""}"><span class="label">2 · Parado en el centro del green</span><span class="st" id="stG">${fmt(h.green)}</span><button class="btn" id="mG">Marcar green aquí</button></div>
+      ${h.salida&&h.green?`<p class="hint">Largo desde blancas: <b>${yardas(h.salida,h.green)} yd</b> al centro del green.</p>`:`<p class="hint">Cada marca tarda hasta 10 segundos para tomar el punto más preciso. Quedate quieto.</p>`}
+      <div class="grid2"><button class="btn ghost" id="ant" ${k===0?"disabled":""}>‹ Hoyo ${k}</button><button class="btn ghost" id="sig" ${k===17?"disabled":""}>Hoyo ${k+2} ›</button></div>
+      <button class="btn wide" id="guardar">Guardar campo</button>
+      <p class="hint" id="msg"></p>
+      ${editor.nuevo?"":`<div id="delBox"><button class="btn danger small" id="borrar">Borrar este campo</button></div>`}
+    </div>
+  </section>`;
+  $("#nombre").oninput=e=>{c.nombre=e.target.value.trim();$("#title").textContent=c.nombre||"Campo nuevo"};
+  app.querySelectorAll(".dots button").forEach(b=>b.onclick=()=>{editor.k=+b.dataset.k;renderEditor()});
+  $("#ant").onclick=()=>{editor.k--;renderEditor()};$("#sig").onclick=()=>{editor.k++;renderEditor()};
+  const marcar=(campoK,btn,st)=>async()=>{
+    btn.disabled=true;btn.textContent="Midiendo…";
+    try{const p=await mejorPunto(b=>{st.textContent=`Midiendo… ±${b[2]} m`});h[campoK]=p;renderEditor()}
+    catch{st.textContent="No hubo señal de GPS. Probá de nuevo al aire libre y con el permiso de ubicación activado.";btn.disabled=false;btn.textContent="Reintentar"}
+  };
+  $("#mS").onclick=marcar("salida",$("#mS"),$("#stS"));$("#mG").onclick=marcar("green",$("#mG"),$("#stG"));
+  $("#guardar").onclick=()=>{
+    if(!c.nombre){$("#msg").textContent="Poné el nombre del campo antes de guardar.";$("#nombre").focus();return}
+    c.actualizado=Date.now();campos[c.id]=c;saveCampos();ajustes.campo=c.id;saveAjustes();
+    $("#msg").textContent=`Guardado. ${hoyosCompletos(c)} de 18 hoyos completos.`;editor.nuevo=false;
+  };
+  const del=$("#borrar");if(del)del.onclick=()=>{
+    $("#delBox").innerHTML=`<div class="confirm"><p>¿Borrar <b>${esc(c.nombre)}</b> de este teléfono?</p><div class="bar"><button class="btn danger small" id="si">Sí, borrar</button><button class="btn ghost small" id="no">Cancelar</button></div></div>`;
+    $("#no").onclick=renderEditor;
+    $("#si").onclick=()=>{delete campos[c.id];saveCampos();if(ajustes.campo===c.id){ajustes.campo=null;saveAjustes()}editor=null;go("config")};
+  };
+}
+
+/* ---------- inicio ---------- */
+(function(){
+  const c=leerLink();
+  if(c){
+    try{history.replaceState(null,"",location.pathname)}catch{}
+    view="importar";$("#title").textContent="Campo compartido";$("#gear").hidden=true;
+    app.innerHTML=`<section><div class="confirm"><p>Te compartieron <b>${esc(c.nombre)}</b> (${hoyosCompletos(c)}/18 hoyos completos). ¿Lo agregás a tu app?</p><div class="bar"><button class="btn" id="si">Agregar</button><button class="btn ghost" id="no">No, gracias</button></div></div></section>`;
+    $("#si").onclick=()=>{const ya=Object.values(campos).find(x=>x.nombre.toLowerCase()===c.nombre.toLowerCase());if(ya)c.id=ya.id;campos[c.id]=c;saveCampos();ajustes.campo=c.id;saveAjustes();cambiarHoyo(0,false);go("juego")};
+    $("#no").onclick=()=>go("juego");
+  }else render();
+  gpsOn();
+  if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body></html>
