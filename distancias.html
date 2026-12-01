@@ -133,6 +133,7 @@ input,select{font:inherit;color:var(--ink);background:#000;border:1.5px solid va
 
 <script>
 /* ---------- datos ---------- */
+const AVISO_EXACTA="El iPhone está dando la ubicación aproximada: activá «Ubicación exacta» en Configuración › Privacidad › Localización › Sitios web de Safari.";
 const YD=1.09361, LSC="hdgolf.campos.v1", LSS="hdgolf.ajustes.v1", LSP="hdgolf.juego.v1";
 const TEES=[["azul","Azul"],["blanca","Blanca"],["amarilla","Amarilla"],["roja","Roja"]];
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}}
@@ -177,6 +178,7 @@ function gpsOn(){
   if(!navigator.geolocation){fix={err:"Este teléfono no tiene GPS disponible en el navegador."};paint();return}
   if(watchId!==null)return;
   watchId=navigator.geolocation.watchPosition(p=>{
+    if(p.timestamp&&Date.now()-p.timestamp>5000)return; /* dato viejo guardado por el teléfono: no sirve */
     const c=p.coords;fix={pos:[c.latitude,c.longitude,Math.round(c.accuracy)],t:Date.now()};
     onFix();paint();[...oyentes].forEach(f=>f(fix.pos));
   },e=>{fix={err:e.code===1?"Falta permiso de ubicación. Activalo en Ajustes del teléfono para este sitio.":"No se pudo leer el GPS. Probá al aire libre."};paint()},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
@@ -184,7 +186,7 @@ function gpsOn(){
 function gpsOff(){if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}}
 async function keepAwake(){try{if("wakeLock" in navigator&&!wake){wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>{wake=null})}}catch{}}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)gpsOff();else{gpsOn();if(view==="juego")keepAwake()}});
-/* Toma la mejor lectura en hasta 10 s (o antes si llega a ±4 m), usando el mismo GPS que ya está encendido. */
+/* Toma la mejor lectura en hasta 12 s (o antes si llega a ±4 m), usando el mismo GPS que ya está encendido. */
 const oyentes=new Set();
 function mejorPunto(onProgress){
   return new Promise((res,rej)=>{
@@ -192,7 +194,7 @@ function mejorPunto(onProgress){
     gpsOn();let best=null,done=false;
     const fin=()=>{if(done)return;done=true;clearTimeout(tm);oyentes.delete(oir);best?res(best):rej(new Error("sin señal"))};
     const oir=pt=>{if(!best||pt[2]<best[2])best=pt;onProgress&&onProgress(best);if(best[2]<=4)setTimeout(fin,1500)};
-    const tm=setTimeout(fin,10000);oyentes.add(oir);
+    const tm=setTimeout(fin,12000);oyentes.add(oir);
     if(fix&&fix.pos&&Date.now()-fix.t<3000)oir(fix.pos);
   });
 }
@@ -253,11 +255,12 @@ function renderJuego(){
 function paint(){
   if(view!=="juego")return;const c=campo();if(!c)return;
   const h=c.hoyos[juego.hoyo],b=banderas(h),p=fix&&fix.pos;
-  const set=(id,v)=>{const e=$(id);if(e)e.innerHTML=v==null?"–":`${v}<small>yd</small>`};
+  const aprox=p&&p[2]>15?"~":"";
+  const set=(id,v)=>{const e=$(id);if(e)e.innerHTML=v==null?"–":`${aprox}${v}<small>yd</small>`};
   set("#dR",b&&p?yardas(p,b.roja):null);set("#dW",b&&p?yardas(p,b.blanca):null);set("#dB",b&&p?yardas(p,b.azul):null);
-  const g=$("#gps");if(g){if(fix&&fix.err){g.textContent=fix.err;g.className="gps bad"}else if(p){g.textContent=`GPS ±${p[2]} m`;g.className="gps"+(p[2]>15?" bad":"")}}
+  const g=$("#gps");if(g){if(fix&&fix.err){g.textContent=fix.err;g.className="gps bad"}else if(p){g.textContent=p[2]>500?AVISO_EXACTA:p[2]>15?`GPS ±${p[2]} m: todavía impreciso, los números con ~ son aproximados.`:`GPS ±${p[2]} m`;g.className="gps"+(p[2]>15?" bad":"")}}
   const last=juego.golpes[juego.golpes.length-1],ln=$("#liveN"),ls=$("#liveSub");
-  if(ln){if(last&&p){ln.innerHTML=`${yardas(last,p)}<small>yd</small>`;ls.textContent=`Desde el golpe ${juego.golpes.length}`}else{ln.textContent="–";ls.textContent="Tocá GOLPE al pegarle"}}
+  if(ln){if(last&&p){ln.innerHTML=`${Math.max(last[2],p[2])>15?"~":""}${yardas(last,p)}<small>yd</small>`;ls.textContent=`Desde el golpe ${juego.golpes.length}`}else{ln.textContent="–";ls.textContent="Tocá GOLPE al pegarle"}}
   const sh=$("#shots");if(sh){
     const parts=[];for(let k=1;k<juego.golpes.length;k++)parts.push(`<span>Golpe ${k}: ${yardas(juego.golpes[k-1],juego.golpes[k])} yd</span>`);
     sh.innerHTML=parts.join("");
@@ -267,6 +270,9 @@ $("#golpe").onclick=()=>{
   keepAwake();
   if(!fix||!fix.pos){const g=$("#gps");if(g){g.textContent="Todavía no hay señal de GPS. Esperá unos segundos.";g.className="gps bad"}return}
   juego.golpes.push(fix.pos);saveJuego();
+  /* Igual que en la Tarjeta: durante 4 s (todavía estás parado donde le pegaste) se queda con el dato más preciso. */
+  const k=juego.golpes.length-1,ref=juego.golpes;
+  if(fix.pos[2]>6){const oir=pt=>{if(juego.golpes===ref&&ref[k]&&pt[2]<ref[k][2]){ref[k]=pt;saveJuego();paint()}};oyentes.add(oir);setTimeout(()=>oyentes.delete(oir),4000)}
   const b=$("#golpe");b.classList.add("flash");b.textContent=`GOLPE ${juego.golpes.length}`;setTimeout(()=>{b.classList.remove("flash");b.textContent="GOLPE"},900);
   paint();
 };
@@ -326,7 +332,7 @@ function leerLink(){
 function renderEditor(){
   const {c,k}=editor,h=c.hoyos[k];
   $("#title").textContent=c.nombre||"Campo nuevo";
-  const fmt=p=>p?`Guardado (±${p[2]} m)`:"Sin marcar";
+  const fmt=p=>!p?"Sin marcar":p[2]>500?AVISO_EXACTA:p[2]>15?`Guardado, pero impreciso (±${p[2]} m). Conviene volver a marcarlo.`:`Guardado (±${p[2]} m)`;
   app.innerHTML=`<section>
     <label class="field"><span class="label">Nombre del campo</span><input id="nombre" value="${esc(c.nombre)}" placeholder="Ej.: San Andrés" maxlength="60"></label>
     <div class="dots" aria-label="Hoyos">${c.hoyos.map((x,j)=>`<button data-k="${j}" class="${x.salida&&x.green?"full":x.salida||x.green?"half":""}" ${j===k?'aria-current="true"':""}>${j+1}</button>`).join("")}</div>
@@ -334,7 +340,7 @@ function renderEditor(){
       <div class="big"><small>HOYO</small>${k+1}</div>
       <div class="mark ${h.salida?"ok":""}"><span class="label">1 · Parado en la salida de blancas</span><span class="st" id="stS">${fmt(h.salida)}</span><button class="btn" id="mS">Marcar salida aquí</button></div>
       <div class="mark ${h.green?"ok":""}"><span class="label">2 · Parado en el centro del green</span><span class="st" id="stG">${fmt(h.green)}</span><button class="btn" id="mG">Marcar green aquí</button></div>
-      ${h.salida&&h.green?`<p class="hint">Largo desde blancas: <b>${yardas(h.salida,h.green)} yd</b> al centro del green.</p>`:`<p class="hint">Cada marca tarda hasta 10 segundos para tomar el punto más preciso. Quedate quieto.</p>`}
+      ${h.salida&&h.green?`<p class="hint">Largo desde blancas: <b>${yardas(h.salida,h.green)} yd</b> al centro del green.</p>`:`<p class="hint">Cada marca tarda hasta 12 segundos para tomar el punto más preciso. Quedate quieto.</p>`}
       <div class="grid2"><button class="btn ghost" id="ant" ${k===0?"disabled":""}>‹ Hoyo ${k}</button><button class="btn ghost" id="sig" ${k===17?"disabled":""}>Hoyo ${k+2} ›</button></div>
       <button class="btn wide" id="guardar">Guardar campo</button>
       <p class="hint" id="msg"></p>
