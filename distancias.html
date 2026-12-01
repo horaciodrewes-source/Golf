@@ -61,10 +61,10 @@ section{display:flex;flex-direction:column;gap:16px;padding-top:16px}
 .auto{font-size:13px;color:var(--flag);text-align:center;min-height:18px}
 /* banderas */
 .flags{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.flagbox{border-radius:14px;padding:10px 6px 12px;text-align:center;border:2px solid;background:var(--surface)}
+.flagbox{min-width:0;border-radius:14px;padding:10px 4px 12px;text-align:center;border:2px solid;background:var(--surface)}
 .flagbox .t{font:700 14px/1 var(--body);letter-spacing:.1em;text-transform:uppercase}
-.flagbox .d{font:700 58px/1 var(--display);font-variant-numeric:tabular-nums;margin-top:6px;color:var(--ink)}
-.flagbox .d small{font:600 14px/1 var(--body);color:var(--muted);margin-left:2px}
+.flagbox .d{font:700 clamp(40px,13vw,58px)/1 var(--display);white-space:nowrap;font-variant-numeric:tabular-nums;margin-top:6px;color:var(--ink)}
+.flagbox .d small{font:600 12px/1 var(--body);color:var(--muted);margin-left:1px}
 .flagbox.r{border-color:var(--red)}.flagbox.r .t{color:var(--red)}
 .flagbox.w{border-color:var(--white)}.flagbox.w .t{color:var(--white)}
 .flagbox.b{border-color:var(--blue)}.flagbox.b .t{color:var(--blue)}
@@ -103,6 +103,21 @@ input,select{font:inherit;color:var(--ink);background:#000;border:1.5px solid va
 .course .ct{font-size:13px;color:var(--muted);white-space:nowrap}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .step{display:flex;flex-direction:column;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pt{min-height:74px;border-radius:14px;border:2px solid var(--c,var(--line));background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;text-align:center}
+.pt b{font:700 20px/1.05 var(--display);text-transform:uppercase;letter-spacing:.03em;color:var(--ink)}
+.pt span{font-size:12px;color:var(--muted)}
+.pt.ok{background:color-mix(in srgb,var(--c,var(--green)) 22%,#000)}
+.pt.ok span{color:var(--ink)}
+.pt.warn span{color:var(--danger)}
+.pt[disabled]{opacity:.5}
+.pt.azul{--c:var(--blue)}.pt.blanca{--c:var(--white)}.pt.amarilla{--c:var(--yellow)}.pt.roja{--c:var(--red)}.pt.green{--c:var(--green)}
+.tees{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tees .pt{min-height:110px}.tees .pt b{font-size:30px}
+.chip{align-self:center;font:700 14px/1 var(--body);padding:8px 14px;border-radius:99px;border:2px solid var(--c);color:var(--ink)}
+.chip.azul{--c:var(--blue)}.chip.blanca{--c:var(--white)}.chip.amarilla{--c:var(--yellow)}.chip.roja{--c:var(--red)}
+.edges{display:flex;justify-content:center;gap:18px;font-size:15px;color:var(--muted)}
+.edges b{font:700 24px/1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
 .step .big{font:700 64px/1 var(--display);text-align:center}
 .step .big small{display:block;font:600 14px/1 var(--body);letter-spacing:.1em;color:var(--muted);margin-bottom:6px}
 .mark{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;border:1.5px solid var(--line)}
@@ -143,8 +158,19 @@ const YD=1.09361, LSC="hdgolf.campos.v1", LSS="hdgolf.ajustes.v1", LSP="hdgolf.j
 const TEES=[["azul","Azul"],["blanca","Blanca"],["amarilla","Amarilla"],["roja","Roja"]];
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
-let campos=lsGet(LSC,{});
-let ajustes=Object.assign({campo:null,salida:"blanca",bandera:8,difSalida:{azul:20,blanca:0,amarilla:-20,roja:-40}},lsGet(LSS,{}));
+/* Puntos que se marcan en cada hoyo: 4 salidas, inicio/centro/fondo del green y las 3 banderas. */
+const PUNTOS=[
+  ["sAzul","Salida","azul"],["sBlanca","Salida","blanca"],["sAmarilla","Salida","amarilla"],["sRoja","Salida","roja"],
+  ["gInicio","Inicio","green"],["gCentro","Centro","green"],["gFondo","Fondo","green"],
+  ["bRoja","Bandera","roja"],["bBlanca","Bandera","blanca"],["bAzul","Bandera","azul"]];
+const CLAVES=PUNTOS.map(p=>p[0]), SALIDA_K={azul:"sAzul",blanca:"sBlanca",amarilla:"sAmarilla",roja:"sRoja"};
+function hoyoVacio(){const h={};CLAVES.forEach(k=>h[k]=null);return h}
+/* Campos guardados con la primera versión (salida de blancas + centro del green) */
+function normHoyo(h){const n=hoyoVacio();if(!h)return n;CLAVES.forEach(k=>{if(Array.isArray(h[k]))n[k]=h[k]});
+  if(!n.sBlanca&&Array.isArray(h.salida))n.sBlanca=h.salida;if(!n.gCentro&&Array.isArray(h.green))n.gCentro=h.green;return n}
+function normCampo(c){c.hoyos=c.hoyos.map(normHoyo);return c}
+let campos=lsGet(LSC,{});Object.values(campos).forEach(c=>{try{normCampo(c)}catch{delete campos[c.id]}});
+let ajustes=Object.assign({campo:null,salida:"blanca",bandera:8},lsGet(LSS,{}));
 let juego=Object.assign({hoyo:0,golpes:[]},lsGet(LSP,{}));
 function saveCampos(){lsSet(LSC,campos)}
 
@@ -155,10 +181,10 @@ const LSO="hdgolf.ocultos.v1";
 let ocultos=lsGet(LSO,[]), nube=null;
 const aPunto=p=>p?{lat:p[0],lon:p[1],acc:p[2]||0}:null;
 const dePunto=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)?[p.lat,p.lon,Number.isFinite(p.acc)?p.acc:0]:null;
-function aNube(c){return {nombre:c.nombre,actualizado:c.actualizado||Date.now(),hoyos:c.hoyos.map(h=>({salida:aPunto(h.salida),green:aPunto(h.green)}))}}
+function aNube(c){return {nombre:c.nombre,actualizado:c.actualizado||Date.now(),hoyos:c.hoyos.map(h=>{const o={};CLAVES.forEach(k=>o[k]=aPunto(h[k]));return o})}}
 function deNube(id,d){
   if(!d||typeof d.nombre!=="string"||!d.nombre||!Array.isArray(d.hoyos)||d.hoyos.length!==18)return null;
-  return {id,nombre:d.nombre.slice(0,60),actualizado:+d.actualizado||0,hoyos:d.hoyos.map(h=>({salida:dePunto(h&&h.salida),green:dePunto(h&&h.green)}))};
+  return {id,nombre:d.nombre.slice(0,60),actualizado:+d.actualizado||0,hoyos:d.hoyos.map(h=>{const o={};if(h)Object.keys(h).forEach(k=>{const p=dePunto(h[k]);if(p)o[k]=p});return normHoyo(o)})};
 }
 function subir(c){if(nube)nube.collection("campos").doc(c.id).set(aNube(c)).catch(()=>{})}
 function iniciarNube(){
@@ -185,31 +211,37 @@ function saveAjustes(){lsSet(LSS,ajustes)}
 function saveJuego(){lsSet(LSP,juego)}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function nuevoCampo(nombre){return {id:uid(),nombre,hoyos:Array.from({length:18},()=>({salida:null,green:null})),actualizado:Date.now()}}
+function nuevoCampo(nombre){return {id:uid(),nombre,hoyos:Array.from({length:18},hoyoVacio),actualizado:Date.now()}}
 function campo(){return campos[ajustes.campo]||null}
-function hoyosCompletos(c){return c.hoyos.filter(h=>h.salida&&h.green).length}
+function hoyosCompletos(c){return c.hoyos.filter(h=>algunaSalida(h)&&centro(h)).length}
 
 /* ---------- geometría ----------
    Puntos guardados como [lat, lon, precisión en metros].
    Trabajamos en metros sobre un plano local (alcanza de sobra para la escala de un hoyo). */
 function metros(a,b){const R=6371000,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 function yardas(a,b){return Math.round(metros(a,b)*YD)}
-/* Mueve el punto p una distancia (yardas) en la dirección salida→green. Negativo = hacia atrás. */
+/* Mueve el punto p una distancia (yardas) en la dirección dir (unitario [norte, este]). Negativo = hacia atrás. */
 function mover(p,dir,yd){const m=yd/YD,t=Math.PI/180;return [p[0]+dir[0]*m/111320,p[1]+dir[1]*m/(111320*Math.cos(p[0]*t))]}
-function direccion(h){
-  if(!h.salida||!h.green)return null;
-  const t=Math.PI/180,dy=(h.green[0]-h.salida[0])*111320,dx=(h.green[1]-h.salida[1])*111320*Math.cos(h.salida[0]*t),n=Math.hypot(dx,dy)||1;
-  return [dy/n,dx/n];
-}
-/* Salida del color elegido: azules atrás de las blancas, amarillas y rojas adelante. */
-function salidaColor(h,color){const dir=direccion(h);if(!dir)return h.salida;return mover(h.salida,dir,-(ajustes.difSalida[color]||0))}
-/* Banderas: roja adelante del centro, blanca en el centro, azul atrás, sobre la línea de juego. */
+function entre(a,b,f){return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,Math.max(a[2]||0,b[2]||0)]}
+function rumbo(a,b){const t=Math.PI/180,dy=(b[0]-a[0])*111320,dx=(b[1]-a[1])*111320*Math.cos(a[0]*t),n=Math.hypot(dx,dy);return n<1?null:[dy/n,dx/n]}
+function algunaSalida(h){return h.sBlanca||h.sAzul||h.sAmarilla||h.sRoja||null}
+/* Centro del green: el marcado, o el medio entre inicio y fondo. */
+function centro(h){return h.gCentro||(h.gInicio&&h.gFondo?entre(h.gInicio,h.gFondo,.5):h.gInicio||h.gFondo||null)}
+/* Salida del color que jugás hoy; si ese color no está marcado en el hoyo, la de blancas (o la que haya). */
+function salidaJugada(h){const k=SALIDA_K[ajustes.salida];return h[k]?{p:h[k],color:ajustes.salida}:h.sBlanca?{p:h.sBlanca,color:"blanca"}:(()=>{const k2=["sAzul","sAmarilla","sRoja"].find(x=>h[x]);return k2?{p:h[k2],color:k2.slice(1).toLowerCase()}:null})()}
+/* Dirección del green: de inicio a fondo si están; si no, de la salida al centro. */
+function direccion(h){if(h.gInicio&&h.gFondo)return rumbo(h.gInicio,h.gFondo);const s=algunaSalida(h),c=centro(h);return s&&c?rumbo(s,c):null}
+/* Banderas: la medida si está; si no, con inicio y fondo a 1/4, 1/2 y 3/4 del green;
+   si sólo está el centro, roja adelante y azul atrás a las yardas de Configuración. */
 function banderas(h){
-  if(!h.green)return null;const dir=direccion(h),off=+ajustes.bandera||0;
-  if(!dir)return {roja:h.green,blanca:h.green,azul:h.green};
-  return {roja:mover(h.green,dir,-off),blanca:h.green,azul:mover(h.green,dir,off)};
+  const c=centro(h);if(!c)return null;const dir=direccion(h),off=+ajustes.bandera||0,o={};
+  const calc={blanca:c,roja:c,azul:c};
+  if(h.gInicio&&h.gFondo){calc.roja=entre(h.gInicio,h.gFondo,.25);calc.azul=entre(h.gInicio,h.gFondo,.75)}
+  else if(dir){calc.roja=mover(c,dir,-off);calc.azul=mover(c,dir,off)}
+  o.roja=h.bRoja||calc.roja;o.blanca=h.bBlanca||calc.blanca;o.azul=h.bAzul||calc.azul;
+  o.medida={roja:!!h.bRoja,blanca:!!h.bBlanca,azul:!!h.bAzul};return o;
 }
-function largoHoyo(h){if(!h.salida||!h.green)return null;return yardas(salidaColor(h,ajustes.salida),h.green)}
+function largoHoyo(h){const s=salidaJugada(h),c=centro(h);return s&&c?{yd:yardas(s.p,c),color:s.color}:null}
 
 /* ---------- GPS ---------- */
 let fix=null, watchId=null, wake=null;
@@ -239,13 +271,13 @@ function mejorPunto(onProgress){
 }
 
 /* ---------- cambio de hoyo automático ----------
-   Si estás a menos de 35 m de la salida (del color que jugás) del hoyo siguiente, pasa a ese hoyo.
+   Si estás a menos de 35 m de cualquier salida del hoyo siguiente, pasa a ese hoyo.
    Si tocás las flechas a mano, el automático espera 3 minutos. */
 let manualHasta=0, avisoAuto="";
 function onFix(){
   const c=campo();if(!c||view!=="juego"||!fix||!fix.pos||fix.pos[2]>30||Date.now()<manualHasta)return;
   const sig=(juego.hoyo+1)%18,h=c.hoyos[sig];
-  if(h&&h.salida&&metros(fix.pos,salidaColor(h,ajustes.salida))<35){cambiarHoyo(sig,false);avisoAuto=`Pasé solo al hoyo ${sig+1} porque estás en la salida.`;render()}
+  if(h&&["sAzul","sBlanca","sAmarilla","sRoja"].some(k=>h[k]&&metros(fix.pos,h[k])<35)){cambiarHoyo(sig,false);avisoAuto=`Pasé solo al hoyo ${sig+1} porque estás en la salida.`;render()}
 }
 function cambiarHoyo(k,manual){
   juego.hoyo=(k+18)%18;juego.golpes=[];saveJuego();avisoAuto="";
@@ -259,34 +291,47 @@ function go(v){view=v;render();window.scrollTo(0,0)}
 function render(){
   $("#back").hidden=view==="juego";$("#gear").hidden=view!=="juego";
   $("#dock").hidden=!(view==="juego"&&campo());
-  if(view==="juego")renderJuego();else if(view==="config")renderConfig();else if(view==="editor")renderEditor();
+  if(view==="juego")renderJuego();else if(view==="config")renderConfig();else if(view==="editor")renderEditor();else if(view==="salida")renderSalida();
 }
 $("#gear").onclick=()=>go("config");
 $("#back").onclick=()=>{if(view==="editor"){editor=null;go("config")}else go("juego")};
+const NOMBRE_SALIDA={azul:"azules",blanca:"blancas",amarilla:"amarillas",roja:"rojas"};
+/* Al empezar cada juego se elige de qué salida se juega. */
+let salidaDespues=null;
+function elegirSalida(despues){salidaDespues=despues;go("salida")}
+function renderSalida(){
+  $("#title").textContent=campo()?campo().nombre:"Salida";
+  app.innerHTML=`<section><div class="step"><div class="big" style="font-size:40px"><small>HOY JUEGO DESDE</small>Salida</div>
+    <div class="tees">${TEES.map(([v,n])=>`<button class="pt ${v}" data-v="${v}"><b>Salida<br>${n}</b>${v===ajustes.salida?"<span>La última vez</span>":""}</button>`).join("")}</div></div></section>`;
+  app.querySelectorAll(".tees .pt").forEach(b=>b.onclick=()=>{ajustes.salida=b.dataset.v;saveAjustes();const f=salidaDespues;salidaDespues=null;if(f)f();go("juego")});
+}
 
 function renderJuego(){
   const c=campo();
   $("#title").textContent=c?c.nombre:"Distancias";
-  if(!c){app.innerHTML=`<section><div class="empty"><p><b>Todavía no hay un campo elegido.</b></p><p>Cargá el centro del green y la salida de blancas de cada hoyo una sola vez, y después la app te da las distancias.</p><button class="btn" id="go">Cargar un campo</button></div></section>`;$("#go").onclick=()=>go("config");return}
+  if(!c){app.innerHTML=`<section><div class="empty"><p><b>Todavía no hay un campo elegido.</b></p><p>Cargá las salidas y el green de cada hoyo una sola vez, y después la app te da las distancias.</p><button class="btn" id="go">Cargar un campo</button></div></section>`;$("#go").onclick=()=>go("config");return}
   keepAwake();
-  const i=juego.hoyo,h=c.hoyos[i],L=largoHoyo(h),sal=TEES.find(t=>t[0]===ajustes.salida)[1];
+  const i=juego.hoyo,h=c.hoyos[i],L=largoHoyo(h);
   app.innerHTML=`<section>
     <div class="hole">
       <button class="nav" id="prev" aria-label="Hoyo anterior">‹</button>
       <div class="mid"><div class="n"><small>HOYO</small>${i+1}</div>
-        <div class="len">${L?`<b>${L}</b> yd desde ${sal.toLowerCase()}s`:h.green?"Falta la salida de blancas":"Hoyo sin cargar"}</div></div>
+        <div class="len">${L?`<b>${L.yd}</b> yd desde ${NOMBRE_SALIDA[L.color]}`:centro(h)?"Falta marcar la salida":"Hoyo sin cargar"}</div></div>
       <button class="nav" id="next" aria-label="Hoyo siguiente">›</button>
     </div>
+    <button class="chip ${ajustes.salida}" id="cambiarSalida">Salida ${NOMBRE_SALIDA[ajustes.salida]} · cambiar</button>
     <div class="auto" id="auto">${esc(avisoAuto)}</div>
     <div class="flags">
       <div class="flagbox r"><div class="t">Roja</div><div class="d" id="dR">–</div></div>
       <div class="flagbox w"><div class="t">Blanca</div><div class="d" id="dW">–</div></div>
       <div class="flagbox b"><div class="t">Azul</div><div class="d" id="dB">–</div></div>
     </div>
+    <div class="edges" id="edges"></div>
     <div class="live"><div class="lbl">Tiro<span id="liveSub">Tocá GOLPE al pegarle</span></div><b id="liveN">–</b></div>
     <div class="shots" id="shots"></div>
     <div class="gps" id="gps">Buscando GPS…</div>
   </section>`;
+  $("#cambiarSalida").onclick=()=>elegirSalida(null);
   $("#prev").onclick=()=>{cambiarHoyo(i-1,true);render()};
   $("#next").onclick=()=>{cambiarHoyo(i+1,true);render()};
   paint();
@@ -296,6 +341,8 @@ function paint(){
   const h=c.hoyos[juego.hoyo],b=banderas(h),p=fix&&fix.pos;
   const aprox=p&&p[2]>15?"~":"";
   const set=(id,v)=>{const e=$(id);if(e)e.innerHTML=v==null?"–":`${aprox}${v}<small>yd</small>`};
+  const ed=$("#edges");if(ed){const a=h.gInicio&&p?yardas(p,h.gInicio):null,z=h.gFondo&&p?yardas(p,h.gFondo):null;
+    ed.innerHTML=(a!=null?`<span>Inicio <b>${aprox}${a}</b></span>`:"")+(z!=null?`<span>Fondo <b>${aprox}${z}</b></span>`:"")}
   set("#dR",b&&p?yardas(p,b.roja):null);set("#dW",b&&p?yardas(p,b.blanca):null);set("#dB",b&&p?yardas(p,b.azul):null);
   const g=$("#gps");if(g){if(fix&&fix.err){g.textContent=fix.err;g.className="gps bad"}else if(p){g.textContent=p[2]>500?AVISO_EXACTA:p[2]>15?`GPS ±${p[2]} m: todavía impreciso, los números con ~ son aproximados.`:`GPS ±${p[2]} m`;g.className="gps"+(p[2]>15?" bad":"")}}
   const last=juego.golpes[juego.golpes.length-1],ln=$("#liveN"),ls=$("#liveSub");
@@ -327,33 +374,23 @@ function renderConfig(){
     <p class="hint">${nube?"Los campos se comparten: los que carga cualquiera le aparecen a todos.":"Los campos se guardan en este teléfono."}</p>
     <button class="btn wide" id="nuevo">+ Cargar campo nuevo</button>
     ${campo()?`<div class="grid2"><button class="btn ghost" id="editar">Editar GPS del campo</button><button class="btn ghost" id="compartir">Compartir campo</button></div><div id="shareOut"></div>`:""}
-    <div class="field"><span class="label">Salida que juego</span>
-      <div class="seg" id="seg">${TEES.map(([v,n])=>`<button data-v="${v}" aria-pressed="${v===ajustes.salida}">${n}</button>`).join("")}</div>
-      <p class="hint">Cambia el largo del hoyo y el cambio automático de hoyo.</p></div>
     <div class="card">
-      <span class="label">Cálculos (yardas)</span>
-      <div class="grid2">
-        <label class="field"><span class="hint">Banderas roja y azul, desde el centro</span><input id="bandera" inputmode="numeric" value="${esc(ajustes.bandera)}"></label>
-        <label class="field"><span class="hint">Azules detrás de blancas</span><input id="dAzul" inputmode="numeric" value="${esc(ajustes.difSalida.azul)}"></label>
-        <label class="field"><span class="hint">Amarillas delante de blancas</span><input id="dAm" inputmode="numeric" value="${esc(-ajustes.difSalida.amarilla)}"></label>
-        <label class="field"><span class="hint">Rojas delante de blancas</span><input id="dRo" inputmode="numeric" value="${esc(-ajustes.difSalida.roja)}"></label>
-      </div>
+      <span class="label">Cálculo de banderas (yardas)</span>
+      <label class="field"><span class="hint">Si en un hoyo sólo está marcado el centro del green, la bandera roja va esta distancia adelante del centro y la azul atrás. Con inicio y fondo marcados se usan esos puntos, y una bandera medida siempre gana.</span><input id="bandera" inputmode="numeric" value="${esc(ajustes.bandera)}"></label>
     </div>
-    ${campo()?`<button class="btn ghost wide" id="empezar">Empezar en el hoyo 1</button>`:""}
+    ${campo()?`<button class="btn ghost wide" id="empezar">Empezar a jugar en el hoyo 1</button>`:""}
   </section>`;
-  app.querySelectorAll(".course").forEach(b=>b.onclick=()=>{ajustes.campo=b.dataset.id;saveAjustes();cambiarHoyo(0,false);go("juego")});
+  app.querySelectorAll(".course").forEach(b=>b.onclick=()=>{ajustes.campo=b.dataset.id;saveAjustes();elegirSalida(()=>cambiarHoyo(0,false))});
   $("#nuevo").onclick=()=>{editor={c:nuevoCampo(""),k:0,nuevo:true};go("editor")};
-  if($("#editar"))$("#editar").onclick=()=>{editor={c:JSON.parse(JSON.stringify(campo())),k:0};go("editor")};
+  if($("#editar"))$("#editar").onclick=()=>{editor={c:normCampo(JSON.parse(JSON.stringify(campo()))),k:0};go("editor")};
   if($("#compartir"))$("#compartir").onclick=compartir;
-  if($("#empezar"))$("#empezar").onclick=()=>{cambiarHoyo(0,false);go("juego")};
-  app.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{ajustes.salida=b.dataset.v;saveAjustes();renderConfig()});
-  const num=(id,f)=>{$(id).onchange=e=>{const v=parseInt(e.target.value,10);if(!isNaN(v)){f(Math.abs(v));saveAjustes()}}};
-  num("#bandera",v=>ajustes.bandera=v);num("#dAzul",v=>ajustes.difSalida.azul=v);num("#dAm",v=>ajustes.difSalida.amarilla=-v);num("#dRo",v=>ajustes.difSalida.roja=-v);
+  if($("#empezar"))$("#empezar").onclick=()=>elegirSalida(()=>cambiarHoyo(0,false));
+  $("#bandera").onchange=e=>{const v=parseInt(e.target.value,10);if(!isNaN(v)){ajustes.bandera=Math.abs(v);saveAjustes()}};
 }
 
 /* Compartir: arma un link con el campo adentro. Quien lo abre lo suma a su teléfono. */
 function compartir(){
-  const c=campo(),data={n:c.nombre,h:c.hoyos.map(h=>[h.salida&&h.salida.slice(0,2).map(x=>+x.toFixed(6)),h.green&&h.green.slice(0,2).map(x=>+x.toFixed(6))])};
+  const c=campo(),data={n:c.nombre,v:2,h:c.hoyos.map(h=>CLAVES.map(k=>h[k]?h[k].slice(0,2).map(x=>+x.toFixed(6)):0))};
   const b64=btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   const url=location.origin+location.pathname+"#campo="+b64;
   const out=$("#shareOut");out.innerHTML=`<div class="card"><p class="hint">Mandá este link por WhatsApp. Quien lo abra suma <b>${esc(c.nombre)}</b> a su app.</p><div class="share" id="shareUrl"></div><button class="btn small" id="copy">Copiar link</button></div>`;
@@ -365,23 +402,30 @@ function leerLink(){
   try{let s=m[1].replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";const d=JSON.parse(decodeURIComponent(escape(atob(s))));
     if(!d||typeof d.n!=="string"||!Array.isArray(d.h)||d.h.length!==18)return null;
     const ok=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)?[p[0],p[1],0]:null;
-    const c=nuevoCampo(d.n.slice(0,60));c.hoyos=d.h.map(x=>({salida:ok(x&&x[0]),green:ok(x&&x[1])}));return c;
+    const c=nuevoCampo(d.n.slice(0,60));c.hoyos=d.h.map(x=>{const o={};if(Array.isArray(x)){if(d.v===2)CLAVES.forEach((k,j)=>o[k]=ok(x[j]));else{o.salida=ok(x[0]);o.green=ok(x[1])}}return normHoyo(o)});return c;
   }catch{return null}
 }
 
 function renderEditor(){
   const {c,k}=editor,h=c.hoyos[k];
   $("#title").textContent=c.nombre||"Campo nuevo";
-  const fmt=p=>!p?"Sin marcar":p[2]>500?AVISO_EXACTA:p[2]>15?`Guardado, pero impreciso (±${p[2]} m). Conviene volver a marcarlo.`:`Guardado (±${p[2]} m)`;
+  const est=p=>!p?"Sin marcar":p[2]>500?"Ubicación aproximada":p[2]>15?`±${p[2]} m · repetir`:`✓ ±${p[2]} m`;
+  const boton=([key,txt,color])=>{const p=h[key];return `<button class="pt ${color} ${p?"ok":""} ${p&&p[2]>15?"warn":""}" data-key="${key}"><b>${txt}<br>${color==="green"?"green":color}</b><span>${est(p)}</span></button>`};
+  const c0=centro(h),L=largoHoyo(h);
+  const marcados=x=>x.hoyos.filter(z=>CLAVES.some(q=>z[q])).length;
   app.innerHTML=`<section>
     <label class="field"><span class="label">Nombre del campo</span><input id="nombre" value="${esc(c.nombre)}" placeholder="Ej.: San Andrés" maxlength="60"></label>
-    <div class="dots" aria-label="Hoyos">${c.hoyos.map((x,j)=>`<button data-k="${j}" class="${x.salida&&x.green?"full":x.salida||x.green?"half":""}" ${j===k?'aria-current="true"':""}>${j+1}</button>`).join("")}</div>
+    <div class="dots" aria-label="Hoyos">${c.hoyos.map((x,j)=>`<button data-k="${j}" class="${algunaSalida(x)&&centro(x)?"full":CLAVES.some(q=>x[q])?"half":""}" ${j===k?'aria-current="true"':""}>${j+1}</button>`).join("")}</div>
     <div class="step">
       <div class="big"><small>HOYO</small>${k+1}</div>
-      <div class="mark ${h.salida?"ok":""}"><span class="label">1 · Parado en la salida de blancas</span><span class="st" id="stS">${fmt(h.salida)}</span><button class="btn" id="mS">Marcar salida aquí</button></div>
-      <div class="mark ${h.green?"ok":""}"><span class="label">2 · Parado en el centro del green</span><span class="st" id="stG">${fmt(h.green)}</span><button class="btn" id="mG">Marcar green aquí</button></div>
-      ${h.salida&&h.green?`<p class="hint">Largo desde blancas: <b>${yardas(h.salida,h.green)} yd</b> al centro del green.</p>`:`<p class="hint">Cada marca tarda hasta 12 segundos para tomar el punto más preciso. Quedate quieto.</p>`}
-      <div class="grid2"><button class="btn ghost" id="ant" ${k===0?"disabled":""}>‹ Hoyo ${k}</button><button class="btn ghost" id="sig" ${k===17?"disabled":""}>Hoyo ${k+2} ›</button></div>
+      <span class="label">Salidas · parado en cada una</span>
+      <div class="grid2">${PUNTOS.slice(0,4).map(boton).join("")}</div>
+      <span class="label">Green · parado en cada punto</span>
+      <div class="grid3">${PUNTOS.slice(4,7).map(boton).join("")}</div>
+      <span class="label">Banderas · marcá la que esté puesta</span>
+      <div class="grid3">${PUNTOS.slice(7).map(boton).join("")}</div>
+      <p class="hint" id="st">${h.gInicio&&h.gFondo?`Profundidad del green: <b>${yardas(h.gInicio,h.gFondo)} yd</b>. `:""}${L&&c0?`Largo desde ${NOMBRE_SALIDA[L.color]}: <b>${L.yd} yd</b> al centro.`:"Cada marca tarda hasta 12 segundos para tomar el punto más preciso. Quedate quieto."}</p>
+      <div class="grid2"><button class="btn ghost" id="ant" ${k===0?"disabled":""}>‹ ${k?`Hoyo ${k}`:"Anterior"}</button><button class="btn ghost" id="sig" ${k===17?"disabled":""}>Hoyo ${k+2} ›</button></div>
       <button class="btn wide" id="guardar">Guardar campo</button>
       <p class="hint" id="msg"></p>
       ${editor.nuevo?"":`<div id="delBox"><button class="btn danger small" id="borrar">Quitar de mi lista</button></div>`}
@@ -390,16 +434,20 @@ function renderEditor(){
   $("#nombre").oninput=e=>{c.nombre=e.target.value.trim();$("#title").textContent=c.nombre||"Campo nuevo"};
   app.querySelectorAll(".dots button").forEach(b=>b.onclick=()=>{editor.k=+b.dataset.k;renderEditor()});
   $("#ant").onclick=()=>{editor.k--;renderEditor()};$("#sig").onclick=()=>{editor.k++;renderEditor()};
-  const marcar=(campoK,btn,st)=>async()=>{
-    btn.disabled=true;btn.textContent="Midiendo…";
-    try{const p=await mejorPunto(b=>{st.textContent=`Midiendo… ±${b[2]} m`});h[campoK]=p;renderEditor()}
-    catch{st.textContent="No hubo señal de GPS. Probá de nuevo al aire libre y con el permiso de ubicación activado.";btn.disabled=false;btn.textContent="Reintentar"}
-  };
-  $("#mS").onclick=marcar("salida",$("#mS"),$("#stS"));$("#mG").onclick=marcar("green",$("#mG"),$("#stG"));
+  let midiendo=false;
+  app.querySelectorAll(".pt[data-key]").forEach(btn=>btn.onclick=async()=>{
+    if(midiendo)return;midiendo=true;const key=btn.dataset.key,sp=btn.querySelector("span"),st=$("#st");
+    app.querySelectorAll(".pt[data-key]").forEach(x=>x.disabled=x!==btn);sp.textContent="Midiendo…";
+    try{const p=await mejorPunto(b=>{sp.textContent=`Midiendo… ±${b[2]} m`});h[key]=p;
+      /* se guarda solo en el teléfono para no perder la marca si se cierra la app */
+      if(c.nombre){c.actualizado=Date.now();campos[c.id]=c;saveCampos()}
+      renderEditor()}
+    catch{midiendo=false;app.querySelectorAll(".pt[data-key]").forEach(x=>x.disabled=false);sp.textContent="Sin señal";st.textContent="No hubo señal de GPS. Probá de nuevo al aire libre y con el permiso de ubicación activado."}
+  });
   $("#guardar").onclick=()=>{
     if(!c.nombre){$("#msg").textContent="Poné el nombre del campo antes de guardar.";$("#nombre").focus();return}
     c.actualizado=Date.now();campos[c.id]=c;saveCampos();subir(c);ajustes.campo=c.id;saveAjustes();
-    $("#msg").textContent=`Guardado. ${hoyosCompletos(c)} de 18 hoyos completos.`;editor.nuevo=false;
+    $("#msg").textContent=`Guardado. ${hoyosCompletos(c)} de 18 hoyos con salida y green.`;editor.nuevo=false;
   };
   const del=$("#borrar");if(del)del.onclick=()=>{
     $("#delBox").innerHTML=`<div class="confirm"><p>¿Quitar <b>${esc(c.nombre)}</b> de tu lista?${nube?" Los demás lo siguen viendo.":""}</p><div class="bar"><button class="btn danger small" id="si">Sí, quitar</button><button class="btn ghost small" id="no">Cancelar</button></div></div>`;
@@ -415,7 +463,7 @@ function renderEditor(){
     try{history.replaceState(null,"",location.pathname)}catch{}
     view="importar";$("#title").textContent="Campo compartido";$("#gear").hidden=true;
     app.innerHTML=`<section><div class="confirm"><p>Te compartieron <b>${esc(c.nombre)}</b> (${hoyosCompletos(c)}/18 hoyos completos). ¿Lo agregás a tu app?</p><div class="bar"><button class="btn" id="si">Agregar</button><button class="btn ghost" id="no">No, gracias</button></div></div></section>`;
-    $("#si").onclick=()=>{const ya=Object.values(campos).find(x=>x.nombre.toLowerCase()===c.nombre.toLowerCase());if(ya)c.id=ya.id;c.actualizado=Date.now();campos[c.id]=c;saveCampos();ocultos=ocultos.filter(x=>x!==c.id);lsSet(LSO,ocultos);subir(c);ajustes.campo=c.id;saveAjustes();cambiarHoyo(0,false);go("juego")};
+    $("#si").onclick=()=>{const ya=Object.values(campos).find(x=>x.nombre.toLowerCase()===c.nombre.toLowerCase());if(ya)c.id=ya.id;c.actualizado=Date.now();campos[c.id]=c;saveCampos();ocultos=ocultos.filter(x=>x!==c.id);lsSet(LSO,ocultos);subir(c);ajustes.campo=c.id;saveAjustes();elegirSalida(()=>cambiarHoyo(0,false))};
     $("#no").onclick=()=>go("juego");
   }else render();
   gpsOn();iniciarNube();
