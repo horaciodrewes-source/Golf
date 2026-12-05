@@ -171,7 +171,7 @@ section.editor .bandrow{margin-bottom:16px}
 <script>
 /* ---------- datos ---------- */
 const AVISO_EXACTA="El iPhone está dando la ubicación aproximada: activá «Ubicación exacta» en Configuración › Privacidad › Localización › Sitios web de Safari.";
-const VERSION=32;
+const VERSION=33;
 const YD=1.09361, LSC="hdgolf.campos.v1", LSS="hdgolf.ajustes.v1", LSP="hdgolf.juego.v1";
 const TEES=[["azul","Azul"],["blanca","Blanca"],["amarilla","Amarilla"],["roja","Roja"]];
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}}
@@ -404,7 +404,9 @@ function renderConfig(){
   </section>`;
   app.querySelectorAll(".course").forEach(b=>b.onclick=()=>{ajustes.campo=b.dataset.id;saveAjustes();elegirSalida(()=>cambiarHoyo(0,false))});
   $("#nuevo").onclick=()=>{editor={c:nuevoCampo(""),k:0,nuevo:true};go("editor")};
-  if($("#editar"))$("#editar").onclick=()=>{editor={c:normCampo(JSON.parse(JSON.stringify(campo()))),k:0};go("editor")};
+  if($("#editar"))$("#editar").onclick=()=>{const cc=normCampo(JSON.parse(JSON.stringify(campo())));
+    /* se puede cargar en varios días: abre en el primer hoyo que falta completar */
+    const k=cc.hoyos.findIndex(x=>!(algunaSalida(x)&&x.gInicio&&x.gFondo));editor={c:cc,k:k<0?0:k};go("editor")};
   if($("#compartir"))$("#compartir").onclick=compartir;
   if($("#empezar"))$("#empezar").onclick=()=>elegirSalida(()=>cambiarHoyo(0,false));
   const del=$("#borrar");if(del)del.onclick=()=>{const c=campo();
@@ -456,7 +458,8 @@ function renderEditor(){
     app.querySelectorAll(".pt[data-key]").forEach(x=>x.disabled=x!==btn);sp.textContent="Midiendo…";
     try{const p=await mejorPunto(b=>{sp.textContent=`Midiendo… ±${b[2]} m`});h[key]=p;
       /* se guarda en el teléfono para no perder la marca si se cierra la app */
-      if(c.nombre&&!editor.nuevo){c.actualizado=Date.now();campos[c.id]=c;saveCampos()}
+      /* con nombre puesto, cada marca queda guardada en el teléfono aunque no se toque Guardar */
+      if(c.nombre){c.actualizado=Date.now();campos[c.id]=c;saveCampos();if(!ajustes.campo){ajustes.campo=c.id;saveAjustes()}}
       renderEditor()}
     catch{midiendo=false;app.querySelectorAll(".pt[data-key]").forEach(x=>x.disabled=false);sp.textContent="Sin señal";st.hidden=false;st.textContent="No hubo señal de GPS. Probá al aire libre y con el permiso de ubicación activado."}
   });
