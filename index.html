@@ -259,10 +259,10 @@ const KNOWN_PARS=[
 const courseKey=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 function knownPars(course){const k=courseKey(course),e=KNOWN_PARS.find(([ks])=>ks.includes(k));return e?e[1]:null}
 /* par de cada hoyo según la última ronda jugada en esa cancha; si nunca se jugó, el oficial */
-function parsFor(course){
+function parsFor(course,skipId){
   const m={}, kp=knownPars(course);
   if(kp)kp.forEach((p,i)=>m[i+1]=p);
-  for(const r of byNewest().reverse())if(norm(r.course)===norm(course))for(const h of r.holes)m[h.n]=h.par;
+  for(const r of byNewest().reverse())if(norm(r.course)===norm(course)&&r.id!==skipId)for(const h of r.holes)m[h.n]=h.par;
   return m;
 }
 const LS="golf.rounds.v1", LSDEL="golf.deleted.v1";
@@ -465,7 +465,8 @@ function renderSetup(){
     <div class="field"><span class="label">Cancha</span>
       <div class="courses" id="courses">${courseOpts.map((c,k)=>`<button type="button" data-k="${k}">${esc(c)}</button>`).join("")}<button type="button" class="new" data-k="new">Cancha</button></div>
       <input id="course" placeholder="Nombre de la cancha nueva" aria-label="Nombre de la cancha nueva" hidden>
-      <p class="hint" id="parHint" hidden></p></div>
+      <p class="hint" id="parHint" hidden></p>
+      ${editing?`<label class="field" id="parFixL" style="flex-direction:row;align-items:center;gap:10px" hidden><input type="checkbox" id="parFix" style="width:24px;min-height:24px;flex:0 0 auto"><span id="parFixT"></span></label>`:""}</div>
     <div class="row2">
       <div class="field"><label class="label" for="date">Fecha</label><input id="date" type="date" value="${esc(r.date)}"></div>
       <div class="field"><label class="label" for="time">Hora de salida</label><input id="time" type="time" value="${esc(r.time)}"></div>
@@ -486,6 +487,13 @@ function renderSetup(){
     $("#course").hidden=!newMode;
     const played=!newMode&&byNewest().some(r=>norm(r.course)===norm(selCourse)), official=!newMode&&!played&&knownPars(selCourse);
     const hint=$("#parHint");
+    if(editing){
+      /* al editar: ofrece poner el par de la cancha elegida (el de otras rondas ahí, o el oficial) */
+      const ref=newMode?{}:parsFor(selCourse,r.id), diff=r.holes.filter(h=>ref[h.n]&&ref[h.n]!==h.par).length;
+      $("#parFixL").hidden=!diff;
+      if(diff){$("#parFixT").textContent=`Poner el par de ${selCourse} en esta ronda (${diff} hoyo${diff>1?"s":""} distinto${diff>1?"s":""})`;
+        $("#parFix").checked=norm(selCourse)!==norm(r.course)}
+    }
     hint.hidden=editing||!(played||official); hint.textContent=played?`Uso el par que guardaste la última vez en ${selCourse}.`:official?`Cargo el par de la tarjeta de ${selCourse}. Si algún hoyo no coincide, lo cambiás en el hoyo.`:"";
   };
   app.querySelectorAll("#courses button").forEach(b=>b.onclick=()=>{
@@ -501,7 +509,11 @@ function renderSetup(){
     const course=newMode?$("#course").value.trim():selCourse;
     if(!course){$("#course").focus();return}
     const base={course,place:r.place||"",date:$("#date").value,time:$("#time").value,partners:ps};
-    if(editing){Object.assign(r,base);save(r);go({name:"card",id:r.id});return}
+    if(editing){
+      const fix=$("#parFix")&&$("#parFix").checked&&!$("#parFixL").hidden, ref=fix?parsFor(course,r.id):null;
+      Object.assign(r,base);
+      if(fix)r.holes.forEach(h=>{if(ref[h.n])h.par=ref[h.n]});
+      save(r);recountEcl(r);updateEcl();go({name:"card",id:r.id});return}
     const DEFPAR=[4,4,3,5,4,4,3,4,5,4,4,3,5,4,4,3,4,5];
     const saved=parsFor(course);
     const selN=selH==="18"?18:9, selS=selH==="10-18"?10:1;
