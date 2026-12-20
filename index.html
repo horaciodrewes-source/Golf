@@ -536,18 +536,18 @@ function gpsDist(h,k){const a=h.pos&&h.pos[k],b=h.pos&&h.pos[k+1];if(!a||!b)retu
 /* h.adj[k]: yardas sumadas o restadas a mano al golpe k, o "x" = no se cuenta (celular lejos de la pelota, palo tocado tarde) */
 function shotDist(h,k){const d=gpsDist(h,k);if(!d)return null;const a=h.adj&&h.adj[k];if(a==="x")return {...d,off:true};if(a)return {...d,m:Math.max(0,d.m+a),adj:a};return d}
 function shotAdjust(r,h,k){
-  const g=gpsDist(h,k);if(!g)return;h.adj=h.adj||[];
+  const g=gpsDist(h,k);h.adj=h.adj||[];
   const d=document.createElement("div");d.className="modal";
-  const paint=()=>{const a=h.adj[k]||0,off=a==="x",v=off?null:Math.max(0,g.m+a);
+  const paint=()=>{const a=h.adj[k]||0,off=a==="x",v=off||!g?null:Math.max(0,g.m+a);
     d.innerHTML=`<div class="confirm adjbox" role="dialog" aria-modal="true">
       <p><b>Golpe ${k+1} · ${esc(shotName(h.shots[k]))}</b></p>
-      <p class="adjnow">${off?"No se cuenta":`${v}<small>yd</small>`}</p>
-      <p class="hint">El GPS midió ${g.m} yd${a&&!off?` · ajuste ${a>0?"+":""}${a} yd`:""}</p>
+      <p class="adjnow">${off?"No se cuenta":g?`${v}<small>yd</small>`:`${a>0?"+":""}${a}<small>yd</small>`}</p>
+      <p class="hint">${g?`El GPS midió ${g.m} yd${a&&!off?` · ajuste ${a>0?"+":""}${a} yd`:""}`:"Todavía no tiene distancia: el ajuste se suma cuando toques el palo siguiente, y ya se ve en el contador de arriba."}</p>
       <div class="adjrow">${[-10,-5,5,10].map(n=>`<button class="btn ghost" data-n="${n}" ${off?"disabled":""}>${n>0?"+":"−"}${Math.abs(n)}</button>`).join("")}</div>
       <button class="btn ${off?"":"danger"}" id="aOff">${off?"Volver a contarlo":"No contar este golpe"}</button>
       <button class="btn ghost" id="aReset" ${a&&!off?"":"disabled"}>Dejar lo que midió el GPS</button>
       <button class="btn finish" id="aOk">Listo</button></div>`;
-    d.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{const n=(h.adj[k]||0)+ +b.dataset.n;h.adj[k]=g.m+n<0?-g.m:n||0;paint()});
+    d.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{const n=(h.adj[k]||0)+ +b.dataset.n;h.adj[k]=g&&g.m+n<0?-g.m:n||0;paint()});
     d.querySelector("#aOff").onclick=()=>{h.adj[k]=off?0:"x";paint()};
     d.querySelector("#aReset").onclick=()=>{h.adj[k]=0;paint()};
     d.querySelector("#aOk").onclick=close;};
@@ -595,7 +595,9 @@ function livePaint(){
   const el=$("#live");if(!el)return;el.hidden=!(view.name==="play"&&gpsOn);if(el.hidden)return;
   const a=liveRef(),n=$("#liveN");
   if(!a||!liveFix){n.textContent=a?"…":"–";el.classList.remove("low");return}
-  const yd=Math.round(metersBetween(a,liveFix)*1.09361),low=Math.max(a[2],liveFix[2])>15;
+  const r=rounds[view.id],h=r.holes[Math.min(view.hole||0,r.holes.length-1)],ad=h.adj&&h.adj[h.shots.length-1];
+  if(ad==="x"){n.textContent="–";el.classList.remove("low");return}
+  const yd=Math.max(0,Math.round(metersBetween(a,liveFix)*1.09361)+(ad||0)),low=Math.max(a[2],liveFix[2])>15;
   n.textContent=(low?"~":"")+yd;el.classList.toggle("low",low);
 }
 function liveSync(){
@@ -649,7 +651,7 @@ function renderPlay(){
       <div><b>${diffTxt(nine.diff,nine.pl)}</b><span>Desde el ${front?1:10}</span></div>
     </div>
     <div class="playgrid">
-      <ol class="used" aria-label="Golpes del hoyo">${h.shots.map((c,k)=>`${(()=>{const d=c!==PUTTER&&shotDist(h,k);return `<li class="${clubKind(c)}${d?" hasd":""}"${d?` data-adj="${k}"`:""}><b>${k+1}</b><span>${clubLabel(shotName(c))}</span>${d?`<i class="sd${d.off?" off":d.adj?" adj":d.low?" low":""}" data-adj="${k}" title="precisión ±${d.acc} m">${d.off?"–":`${d.low&&!d.adj?"~":""}${d.m}<small>yd</small>`}</i>`:""}`})()}<button data-del="${k}" aria-label="Borrar golpe ${k+1}">×</button></li>`).join("")||`<li class="none">Sin golpes</li>`}</ol>${gpsMsg?`<p class="gpsnote">${gpsMsg}</p>`:""}
+      <ol class="used" aria-label="Golpes del hoyo">${h.shots.map((c,k)=>`${(()=>{const d=c!==PUTTER&&shotDist(h,k);return `<li class="${clubKind(c)}${d?" hasd":""}"${c!==PUTTER?` data-adj="${k}"`:""}><b>${k+1}</b><span>${clubLabel(shotName(c))}</span>${d?`<i class="sd${d.off?" off":d.adj?" adj":d.low?" low":""}" data-adj="${k}" title="precisión ±${d.acc} m">${d.off?"–":`${d.low&&!d.adj?"~":""}${d.m}<small>yd</small>`}</i>`:""}`})()}<button data-del="${k}" aria-label="Borrar golpe ${k+1}">×</button></li>`).join("")||`<li class="none">Sin golpes</li>`}</ol>${gpsMsg?`<p class="gpsnote">${gpsMsg}</p>`:""}
       <div class="clubs" aria-label="Palos">${B.map(clubBtn).join("")}
         <button class="other" data-c="${OTRO}"><b>PENAL</b></button>
         <button class="putter" data-c="${PUTTER}"><b>Putter</b></button></div>
