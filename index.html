@@ -131,6 +131,10 @@ body.playing .wrap{padding-block:0 12px}
 .used li{position:relative}
 .used li i.sd{font:700 22px/1 var(--display);font-style:normal;color:#ffe08a;text-transform:none;flex:0 0 auto;white-space:nowrap}
 .used li i.sd small{font-size:12px;margin-left:1px}
+.used li i.sd.adj{color:#9fe0ff}.used li i.sd.off{color:var(--muted)}
+.used li[data-adj]{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.adjbox{gap:12px!important}.adjbox .adjnow{font:700 52px/1 var(--display);color:#ffe08a;text-align:center}.adjbox .adjnow small{font-size:18px;margin-left:2px}
+.adjrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.adjrow .btn{padding:0;font-size:20px}
 .used li i.sd.low{color:#e0a060;opacity:.8}
 .used li.hasd>span small{font-size:11px}.used li.hasd>span b{font-size:15px}
 .used li.hasd{gap:3px}.used li.hasd button{width:22px}
@@ -528,7 +532,29 @@ const LSGPS="golf.gps.v1";
 let gpsOn=lsGet(LSGPS,true), gpsMsg="";
 function metersBetween(a,b){const R=6371000,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 /* distancia del golpe k del hoyo (hasta donde se tocó el golpe siguiente); low = GPS poco preciso */
-function shotDist(h,k){const a=h.pos&&h.pos[k],b=h.pos&&h.pos[k+1];if(!a||!b)return null;const m=Math.round(metersBetween(a,b)*1.09361);return {m,low:Math.max(a[2],b[2])>15,acc:Math.max(a[2],b[2])}}
+function gpsDist(h,k){const a=h.pos&&h.pos[k],b=h.pos&&h.pos[k+1];if(!a||!b)return null;const m=Math.round(metersBetween(a,b)*1.09361);return {m,low:Math.max(a[2],b[2])>15,acc:Math.max(a[2],b[2])}}
+/* h.adj[k]: yardas sumadas o restadas a mano al golpe k, o "x" = no se cuenta (celular lejos de la pelota, palo tocado tarde) */
+function shotDist(h,k){const d=gpsDist(h,k);if(!d)return null;const a=h.adj&&h.adj[k];if(a==="x")return {...d,off:true};if(a)return {...d,m:Math.max(0,d.m+a),adj:a};return d}
+function shotAdjust(r,h,k){
+  const g=gpsDist(h,k);if(!g)return;h.adj=h.adj||[];
+  const d=document.createElement("div");d.className="modal";
+  const paint=()=>{const a=h.adj[k]||0,off=a==="x",v=off?null:Math.max(0,g.m+a);
+    d.innerHTML=`<div class="confirm adjbox" role="dialog" aria-modal="true">
+      <p><b>Golpe ${k+1} · ${esc(shotName(h.shots[k]))}</b></p>
+      <p class="adjnow">${off?"No se cuenta":`${v}<small>yd</small>`}</p>
+      <p class="hint">El GPS midió ${g.m} yd${a&&!off?` · ajuste ${a>0?"+":""}${a} yd`:""}</p>
+      <div class="adjrow">${[-10,-5,5,10].map(n=>`<button class="btn ghost" data-n="${n}" ${off?"disabled":""}>${n>0?"+":"−"}${Math.abs(n)}</button>`).join("")}</div>
+      <button class="btn ${off?"":"danger"}" id="aOff">${off?"Volver a contarlo":"No contar este golpe"}</button>
+      ${a&&!off?`<button class="btn ghost" id="aReset">Dejar lo que midió el GPS</button>`:""}
+      <button class="btn finish" id="aOk">Listo</button></div>`;
+    d.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{const n=(h.adj[k]||0)+ +b.dataset.n;h.adj[k]=g.m+n<0?-g.m:n||0;paint()});
+    d.querySelector("#aOff").onclick=()=>{h.adj[k]=off?0:"x";paint()};
+    const rs=d.querySelector("#aReset");if(rs)rs.onclick=()=>{h.adj[k]=0;paint()};
+    d.querySelector("#aOk").onclick=close;};
+  const close=()=>{d.remove();save(r);render()};
+  d.onclick=e=>{if(e.target===d)close()};
+  paint();document.body.appendChild(d);
+}
 /* El primer dato del GPS después de estar apagado suele venir de antenas o wifi (errores de 30 a 100 m o más).
    Por eso escucha hasta 12 segundos y se queda con el dato más preciso; corta antes si baja de 6 m. */
 function markPos(r,h,k,club){
@@ -582,7 +608,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&liveId!==n
 /* distancia típica (mediana) de cada palo con todos los golpes medidos */
 function clubStats(){
   const m={};
-  for(const r of Object.values(rounds))for(const h of r.holes)h.shots.forEach((c,k)=>{if(c===PUTTER||c===OTRO||c===PENAL)return;const d=shotDist(h,k);if(d&&!d.low&&d.m>=5&&d.m<=380)(m[c]=m[c]||[]).push(d.m)});
+  for(const r of Object.values(rounds))for(const h of r.holes)h.shots.forEach((c,k)=>{if(c===PUTTER||c===OTRO||c===PENAL)return;const d=shotDist(h,k);if(d&&!d.off&&(!d.low||d.adj)&&d.m>=5&&d.m<=380)(m[c]=m[c]||[]).push(d.m)});
   const out={};for(const c in m){const a=m[c].sort((x,y)=>x-y);out[c]={med:a[a.length>>1],n:a.length}}
   return out;
 }
@@ -623,7 +649,7 @@ function renderPlay(){
       <div><b>${diffTxt(nine.diff,nine.pl)}</b><span>Desde el ${front?1:10}</span></div>
     </div>
     <div class="playgrid">
-      <ol class="used" aria-label="Golpes del hoyo">${h.shots.map((c,k)=>`${(()=>{const d=c!==PUTTER&&shotDist(h,k);return `<li class="${clubKind(c)}${d?" hasd":""}"><b>${k+1}</b><span>${clubLabel(shotName(c))}</span>${d?`<i class="sd${d.low?" low":""}" title="precisión ±${d.acc} m">${d.low?"~":""}${d.m}<small>yd</small></i>`:""}`})()}<button data-del="${k}" aria-label="Borrar golpe ${k+1}">×</button></li>`).join("")||`<li class="none">Sin golpes</li>`}</ol>${gpsMsg?`<p class="gpsnote">${gpsMsg}</p>`:""}
+      <ol class="used" aria-label="Golpes del hoyo">${h.shots.map((c,k)=>`${(()=>{const d=c!==PUTTER&&shotDist(h,k);return `<li class="${clubKind(c)}${d?" hasd":""}"${d?` data-adj="${k}"`:""}><b>${k+1}</b><span>${clubLabel(shotName(c))}</span>${d?`<i class="sd${d.off?" off":d.adj?" adj":d.low?" low":""}" data-adj="${k}" title="precisión ±${d.acc} m">${d.off?"–":`${d.low&&!d.adj?"~":""}${d.m}<small>yd</small>`}</i>`:""}`})()}<button data-del="${k}" aria-label="Borrar golpe ${k+1}">×</button></li>`).join("")||`<li class="none">Sin golpes</li>`}</ol>${gpsMsg?`<p class="gpsnote">${gpsMsg}</p>`:""}
       <div class="clubs" aria-label="Palos">${B.map(clubBtn).join("")}
         <button class="other" data-c="${OTRO}"><b>PENAL</b></button>
         <button class="putter" data-c="${PUTTER}"><b>Putter</b></button></div>
@@ -644,7 +670,8 @@ function renderPlay(){
   const fb=$("#finish"); if(fb)fb.onclick=()=>confirmFinish(r,()=>go({name:"card",id:r.id}));
   app.querySelectorAll(".pars button").forEach(b=>b.onclick=()=>{h.par=+b.dataset.p;save(r);recountEcl(r);render()});
   app.querySelectorAll(".clubs button").forEach(b=>b.onclick=()=>{const c=b.dataset.c;h.shots.push(c);if(liveFix&&liveFix[2]<=30)h.tapFix={k:h.shots.length-1,p:liveFix.slice()};if(h.pos)while(h.pos.length<h.shots.length)h.pos.push(null);save(r);recountEcl(r);render();markPos(r,h,h.shots.length-1,c)});
-  app.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const k=+b.dataset.del;h.shots.splice(k,1);if(h.pos)h.pos.splice(k,1);save(r);recountEcl(r);render()});
+  app.querySelectorAll("li[data-adj]").forEach(li=>li.onclick=e=>{if(e.target.closest("[data-del]"))return;shotAdjust(r,h,+li.dataset.adj)});
+  app.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const k=+b.dataset.del;h.shots.splice(k,1);if(h.pos)h.pos.splice(k,1);if(h.adj)h.adj.splice(k,1);save(r);recountEcl(r);render()});
   $("#card").onclick=()=>go({name:"card",id:r.id,from:"play",hole:i});
 }
 
@@ -682,7 +709,7 @@ function renderCard(){
     </div>
     <div class="tablebox"><table><thead><tr><th>Hoyo</th><th>Par</th><th>Golpes</th><th>Putts</th><th>+/-</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="legend"><span><span class="mark eagle">2</span> Eagle</span><span><span class="mark birdie">3</span> Birdie</span><span><span class="mark bogey">5</span> Bogey</span><span><span class="mark dbl">6</span> Doble o más</span>${better.size?`<span><span class="eclb"></span>Mejora tu eclectic</span>`:""}</div>
-    ${(()=>{const m={};r.holes.forEach(h=>h.shots.forEach((c,k)=>{if(c===PUTTER)return;const d=shotDist(h,k);if(d)(m[c]=m[c]||[]).push(d.low?"~"+d.m:d.m)}));const ks=order.filter(c=>m[c]);return ks.length?`<h2>Distancias GPS</h2><div class="dists">${ks.map(c=>`<div><b>${esc(shotName(c))}</b> · ${m[c].join(" · ")} yd</div>`).join("")}</div>`:""})()}
+    ${(()=>{const m={};r.holes.forEach(h=>h.shots.forEach((c,k)=>{if(c===PUTTER)return;const d=shotDist(h,k);if(d&&!d.off)(m[c]=m[c]||[]).push(d.low?"~"+d.m:d.m)}));const ks=order.filter(c=>m[c]);return ks.length?`<h2>Distancias GPS</h2><div class="dists">${ks.map(c=>`<div><b>${esc(shotName(c))}</b> · ${m[c].join(" · ")} yd</div>`).join("")}</div>`:""})()}
     ${order.length?`<h2>Palos usados</h2><div class="usage">${order.map(c=>`<div><span>${esc(shotName(c))}</span><i style="width:${Math.round(use[c]/max*100)}%"></i><b>${use[c]}</b></div>`).join("")}</div>`:""}
     ${shared?`<p class="hint">Ronda compartida por link. No queda guardada en este teléfono.</p><button class="btn wide" id="mine">Ir a mis rondas</button></section>`:`
     <div class="bar"><button class="btn" id="play">${r.done?"Corregir golpes":"Seguir jugando"}</button><button class="btn ghost" id="edit">Editar datos</button></div>
